@@ -5,9 +5,7 @@ replay and a working container terminal rendered with Three.js and WebGPU.
 
 **Watch the 40-second trailer with sound**
 
-https://github.com/user-attachments/assets/e5fe5040-d630-42ee-91fd-79f9cc43ad45
-
-[Download the MP4](https://github.com/Jastman/the-waiting-sea/raw/refs/heads/main/public/The-Waiting-Sea.mp4) · [Cesium ion setup](ION-SETUP.txt)
+[Download the MP4](https://raw.githubusercontent.com/Jastman/the-waiting-sea/main/public/The-Waiting-Sea.mp4) · [Cesium ion setup](ION-SETUP.txt)
 
 ## Run locally
 
@@ -20,7 +18,10 @@ instead of `dist`. `report.html` is the accompanying public field report.
 
 ## GitHub Pages
 
-Under Settings → Pages select GitHub Actions, then run **Publish Soundings**
+For the prebuilt site, select **Settings → Pages → Deploy from a branch**
+and save `gh-pages` with `/(root)`. The trailer player is at `report.html#trailer`.
+
+For automatic builds instead, select GitHub Actions, then run **Publish Soundings**
 under Actions. The workflow builds and deploys `dist` with relative URLs for
 project Pages. The site is served at the URL in the Pages deployment; the
 field report is at `report.html` under that URL. No token is needed to build.

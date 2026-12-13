@@ -1,0 +1,59 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+
+test('the terminal can be explored, paused and scrubbed separately from AIS',async t=>{
+  const server = await preview({preview:{host:'127.0.0.1',port:4194,strictPort:true}})
+  t.after(()=>server.httpServer.close())
+  const browser = await chromium.launch({args:['--enable-unsafe-swiftshader']})
+  t.after(()=>browser.close())
+  const page = await browser.newPage({viewport:{width:960,height:640},reducedMotion:'reduce',
+    deviceScaleFactor:process.env.CAPTURE?1:.5})
+  page.setDefaultTimeout(90000)
+  const errors = []
+  page.on('pageerror',error=>errors.push(error.message))
+  page.on('console',m=>{ if(m.type()==='error') errors.push(m.text().slice(0,350)) })
+  await page.goto('http://127.0.0.1:4194')
+  await page.click('#explore')
+  await page.click('#enterTerminal',{timeout:60000})
+  assert.equal(await page.textContent('#shiftPlay'),'Play')
+  assert.ok(await page.isHidden('#fleetPanel'))
+  await page.click('#shiftPlay')
+  await page.waitForFunction(()=>Number(document.querySelector('#shiftTime').value)>0)
+  await page.click('#shiftPlay')
+  for (const [view,value,phase] of [
+    ['overview',36,'Alongside'],['crane',66,'Crossing the quay'],
+    ['truck',92,'Releasing cargo'],['crew',105,'Trucks outbound'],['yard',120,'Vessel departure'],
+  ]) {
+    await page.evaluate(([view,value])=>{
+      const slider = document.querySelector('#shiftTime')
+      slider.value = value
+      slider.dispatchEvent(new Event('input'))
+      const picker = document.querySelector('#terminalView')
+      picker.value = view
+      picker.dispatchEvent(new Event('change'))
+    },[view,value])
+    assert.equal(await page.textContent('#taskPhase'),phase)
+    if (process.env.CAPTURE) {
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+      await page.screenshot({path:`preview.port-${view}.jpg`,timeout:60000})
+    }
+    assert.equal(Number(await page.inputValue('#shiftTime')),value)
+  }
+  await page.click('#leaveTerminal')
+  assert.ok(await page.isVisible('#fleetPanel'))
+  assert.equal(await page.textContent('#shipPicker option:checked'),'MSC ISTANBUL')
+  await page.selectOption('#shipPicker',{label:'OOCL POLAND'})
+  await page.click('#replayShip')
+  await page.waitForSelector('#study:visible')
+  await page.waitForFunction(()=>document.querySelector('#study').value==='replay')
+  assert.equal(await page.textContent('#aisTime'),'01:05:29 UTC')
+  await page.click('#toPort')
+  await page.waitForSelector('#terminalPanel:visible')
+  assert.equal(await page.inputValue('#terminalView'),'yard')
+  await page.click('#toLab')
+  await page.waitForSelector('#study:visible')
+  assert.equal(await page.inputValue('#study'),'replay')
+  assert.deepEqual(errors,[])
+})

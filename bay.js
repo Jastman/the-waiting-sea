@@ -1,0 +1,406 @@
+import { loadTracks, segments } from './tracks.js'
+import Papa from 'papaparse'
+import { createLab } from './lab.js'
+import { cesium, ionConfig } from './ion.js'
+
+const $ = selector => document.querySelector(selector)
+
+// The small multiples are screen-space pictograms, not invented AIS fixes.
+function tally(count, color, label) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 352
+  canvas.height = 62 + 25*Math.ceil(count/10)
+  const ctx = canvas.getContext('2d')
+  ctx.scale(2,2)
+  ctx.fillStyle = color
+  ctx.font = '600 12px monospace'
+  ctx.fillText(`${count}  ${label}`,9,17)
+  for(let i=0;i<count;i++) {
+    const x = 12+i%10*16, y = 33+Math.floor(i/10)*12.5
+    ctx.beginPath()
+    ctx.arc(x,y,3.4,0,2*Math.PI)
+    ctx.fill()
+  }
+  return canvas
+}
+
+function vesselIcon() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 96
+  const ctx = canvas.getContext('2d')
+  ctx.lineWidth = 5
+  ctx.strokeStyle = '#071c29'
+  ctx.fillStyle = 'white'
+  const hull = new Path2D('M48 5 L65 28 L65 83 Q48 91 31 83 L31 28 Z')
+  ctx.fill(hull)
+  ctx.stroke(hull)
+  ctx.fillStyle = '#0a2b39'
+  ctx.fillRect(36,63,24,9)
+  ctx.fillRect(40,32,16,22)
+  return canvas
+}
+
+export async function createBay(notify,onSelect,setViews) {
+  const read = async path=>{
+    if (path==='ion-config.json') return ionConfig()
+    const r = await fetch('./'+path)
+    if (!r.ok) throw new Error(`Cannot load ${path}: ${r.status}`)
+    return path.endsWith('.csv') ? r.text() : r.json()
+  }
+  const [C, land, csv, route, hours, fixes, fleet] = await Promise.all([
+    cesium(),read('shore.json'),read('ships.csv'),read('way-in.geojson'),read('october.json'),read('january.json'),read('fleet.json'),
+  ])
+  const visits = Papa.parse(csv,{header:true,skipEmptyLines:true}).data
+  const color = C.Color.fromCssColorString
+  const icon = vesselIcon()
+  let chosen = 0
+  const pos = C.Cartesian3.fromDegrees
+  const viewer = new C.Viewer('map',{
+    baseLayer:false,baseLayerPicker:false,animation:false,timeline:false,geocoder:false,
+    navigationHelpButton:false,homeButton:false,fullscreenButton:false,sceneModePicker:false,
+    selectionIndicator:false,infoBox:false,skyBox:false,skyAtmosphere:false,requestRenderMode:true,
+    maximumRenderTimeChange:Infinity,sceneMode:C.SceneMode.SCENE2D,
+    mapMode2D:C.MapMode2D.ROTATE,
+  })
+  const {scene,camera,entities} = viewer
+  scene.globe.baseColor = color('#102b3a')
+  scene.globe.showGroundAtmosphere = false
+  scene.backgroundColor = color('#102b3a')
+  const controls = scene.screenSpaceCameraController
+  controls.maximumZoomDistance = 280000
+  controls.minimumZoomDistance = 1500
+  let tilted = false, current, tracks
+  const reset = ()=>{
+    if (current?.[0]==='fleet') {
+      camera.setView({destination:pos(-118.2405,innerWidth<=760?33.754:33.748,Math.max(9600,5900*innerWidth/innerHeight))})
+      scene.requestRender()
+      return
+    }
+    const [lon,lat,range] = current?.[0]==='fixes' ? [-118.21,33.738,20000]
+      : current?.[0]==='visits' ? [-118.24,33.54,105000] : [-118.21,33.675,62000]
+    if (tilted) {
+      camera.lookAt(pos(lon,lat),new C.HeadingPitchRange(0,-Math.PI/4,range))
+      camera.lookAtTransform(C.Matrix4.IDENTITY)
+    } else camera.setView({destination:pos(lon,lat,range)})
+    scene.requestRender()
+  }
+  $('#home').onclick = reset
+  $('#in').onclick = ()=>camera.zoomIn(camera.positionCartographic.height*.27)
+  $('#out').onclick = ()=>camera.zoomOut(camera.positionCartographic.height*.35)
+  const line = (points,stroke,width=1)=>({
+    positions:C.Cartesian3.fromDegreesArray(points),width,material:color(stroke),granularity:C.Math.toRadians(.05),
+  })
+  const polygons = []
+  for (const ring of land) {
+    const points = ring.flat()
+    polygons.push(entities.add({
+      polygon:{hierarchy:C.Cartesian3.fromDegreesArray(points),height:0,material:color('#375760')},
+      polyline:line(points,'#87a4a7',1.4),
+    }).polygon)
+  }
+  let imagery, aerial = false
+  function syncImagery() {
+    const show = aerial && scene.mode===C.SceneMode.SCENE2D
+    if (imagery) imagery.show = show
+    for (const polygon of polygons) polygon.show = !show
+    $('#aerial').setAttribute('aria-pressed',show)
+    $('#aerial').hidden = scene.mode!==C.SceneMode.SCENE2D
+    $('#brief').disabled = show
+    $('#brief').title = show?'Switch off Google imagery before exporting.':''
+    $('#brief').textContent = show?'Use 3D to export without imagery':'Export one-page briefing ↓'
+    scene.requestRender()
+  }
+  scene.morphComplete.addEventListener(syncImagery)
+  function fallback() {
+    aerial = false
+    syncImagery()
+    notify(new Error('Google satellite imagery unavailable. Restored the offline chart.'))
+  }
+  async function setAerial(enabled,auto=false) {
+    $('#aerial').disabled = true
+    try {
+      if (enabled && !imagery) {
+        const {accessToken} = await ionConfig()
+        if (!accessToken) {
+          if (!auto) notify(new Error('Add an ion token for Google Maps Satellite (3830182) in Data & sources.'))
+          return
+        }
+        const provider = await C.IonImageryProvider.fromAssetId(3830182,{accessToken})
+        provider.errorEvent.addEventListener(()=>{if (imagery?.show) fallback()})
+        imagery = viewer.imageryLayers.addImageryProvider(provider)
+      }
+      aerial = enabled
+      syncImagery()
+    } catch { fallback() }
+    finally { $('#aerial').disabled = false }
+  }
+  $('#aerial').onclick = ()=>setAerial(!aerial)
+  setAerial(true,true)
+  let cloud, showCloud = false
+  function refreshCloud() {
+    const available = current?.[0]==='fixes' && tilted
+    $('#ion').hidden = !available
+    $('#ion').textContent = showCloud?'Hide all-day ion cloud':'Stream all-day ion cloud'
+    $('#ion').setAttribute('aria-pressed',showCloud)
+    if (cloud) cloud.show = available && showCloud
+    scene.requestRender()
+  }
+  $('#ion').onclick = async ()=>{
+    $('#ion').disabled = true
+    $('#error').hidden = true
+    try {
+      if (!cloud) {
+        const {assetId,accessToken} = await read('ion-config.json')
+        if (!Number.isSafeInteger(assetId) || assetId<1 || !accessToken) {
+          notify(new Error('Upload the supplied LAS as a point cloud in Cesium ion, then set the asset ID and restricted public token in ion-config.json. See README.'))
+          return
+        }
+        $('#ion').textContent = 'Connecting to ion…'
+        const resource = await C.IonResource.fromAssetId(assetId,{accessToken})
+        const tiles = await C.Cesium3DTileset.fromUrl(resource)
+        tiles.style = new C.Cesium3DTileStyle({pointSize:'3.0'})
+        tiles.tileFailed.addEventListener(()=>{
+          if (!showCloud) return
+          showCloud = false
+          refreshCloud()
+          notify(new Error('An ion tile failed to load. The local hourly observations remain available.'))
+        })
+        cloud = scene.primitives.add(tiles)
+      }
+      showCloud = !showCloud
+    } catch {
+      notify(new Error('Could not stream the ion tileset. Check the network, asset type and public token permissions.'))
+    } finally {
+      $('#ion').disabled = false
+      refreshCloud()
+    }
+  }
+  for(let x=-119.5;x<-117;x+=.05) entities.add({polyline:line([x,32.5,x,34.7],'#9bb8c127')})
+  for(let y=32.5;y<34.7;y+=.05) entities.add({polyline:line([-119.5,y,-117,y],'#9bb8c127')})
+  for (const [lon,lat,text] of [[-118.29,33.741,'SAN PEDRO'],[-118.18,33.785,'LONG BEACH'],[-118.09,33.74,'SEAL BEACH'],[-118.36,33.8,'TORRANCE'],[-118.13,33.62,'S A N   P E D R O   B A Y']]) {
+    entities.add({position:pos(lon,lat,30),label:{
+      text,font:'15px monospace',fillColor:color('#cddfe0'),outlineColor:color('#173440'),
+      outlineWidth:3,style:C.LabelStyle.FILL_AND_OUTLINE,disableDepthTestDistance:Infinity,
+      scaleByDistance:new C.NearFarScalar(10000,1.2,100000,.72),
+    }})
+  }
+  const data = new C.CustomDataSource('Bay reports')
+  await viewer.dataSources.add(data)
+  const filtered = index => visits.filter(v=>
+    Number(v['First slowed'].slice(8,10))<=index+1 &&
+    (!$('#kind').value || v.Type===$('#kind').value) &&
+    Number(v['Days waiting']) >= $('#minimum').valueAsNumber)
+  const byHour = fixes.map(rows=>{
+    const groups = new Map()
+    for (const [id,seconds,lon,lat,speed] of rows) {
+      if (!groups.has(id)) groups.set(id,[])
+      groups.get(id).push({lon,lat,speed,time:seconds*1000})
+    }
+    for (const points of groups.values()) points.sort((a,b)=>a.time-b.time)
+    return groups
+  })
+  const selectedTracks = index => new Map([...byHour[index]].filter(
+    ([,points])=>points.at(-1).speed >= $('#velocity').valueAsNumber))
+  function metrics(key,index) {
+    if (key==='hours') return [...hours[index],'In zone','Area fixes']
+    if (key==='fixes') {
+      const subset = selectedTracks(index)
+      return [subset.size,[...subset.values()].reduce((n,points)=>n+points.length,0),'Vessels','Fixes']
+    }
+    const rows = filtered(index)
+    return [rows.length,rows.filter(v=>v['Waited at lon']).length,'Visits','Mapped']
+  }
+  $('#export').onclick = ()=>{
+    const [key,index] = current
+    const visitMode = key==='visits'
+    const point = (lon,lat,properties)=>({type:'Feature',geometry:lon===null?null:{type:'Point',coordinates:[lon,lat]},properties})
+    const features = visitMode
+      ? filtered(index).map(v=>point(v['Waited at lon']?+v['Waited at lon']:null,+v['Waited at lat'],v))
+      : [...selectedTracks(index)].flatMap(([id,points])=>points.map(p=>point(p.lon,p.lat,{
+          vessel:id,utc:new Date(p.time).toISOString(),speed_kn:p.speed,
+        })))
+    const source = visitMode
+      ? 'Plotlay, CC BY 4.0 https://github.com/cjmuldoon/plotlay-la-ship-queue · MarineCadastre.gov USCG/BOEM/NOAA · © OpenStreetMap contributors ODbL. Filtered visits; median stops, missing locations retained as null.'
+      : 'Filtered AIS observations, 1 Jan 2024 UTC · https://github.com/sadiqali1212/Los-Angles-and-LongBeach-PortCongestion-Analysis · Anonymous IDs'
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({type:'FeatureCollection',source,features})],{type:'application/geo+json'}))
+    link.download = `san-pedro-${key}-${$('time').dateTime.replaceAll(':','-')}.geojson`
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+  }
+  const detail = $('#detail')
+  fleet.forEach((ship,i)=>$('#mapShip').add(new Option(ship.name,i)))
+  $('#mapShip').onchange = e=>choose(e.target.selectedIndex,true)
+  function choose(index,zoom) {
+    onSelect(index)
+    locate(index,zoom)
+  }
+  viewer.screenSpaceEventHandler.setInputAction(({position})=>{
+    const selected = scene.pick(position)?.id
+    if (current?.[0]==='fleet' && $('#lab').hidden) {
+      const index = fleet.findIndex(v=>selected?.id==='fleet-'+v.id)
+      if (index>=0) choose(index,false)
+      return
+    }
+    detail.hidden = !selected?.description
+    detail.textContent = selected?.description?.getValue(viewer.clock.currentTime) ?? ''
+  },C.ScreenSpaceEventType.LEFT_CLICK)
+  function perspective(enabled) {
+    if (enabled===tilted) return
+    tilted = enabled
+    if (tilted) scene.morphTo3D(0)
+    else scene.morphTo2D(0)
+    setViews(!tilted)
+    $('#tilt').setAttribute('aria-pressed',tilted)
+    reset()
+    update(...current)
+  }
+  $('#tilt').onclick = ()=>perspective(!tilted)
+  function update(key,index,report) {
+    const changed = current?.[0]!==key
+    current = [key,index,report]
+    if (key==='fleet' && tilted) return perspective(false)
+    $('#mapShip').hidden = key!=='fleet'
+    $('#tilt').hidden = key==='fleet'
+    refreshCloud()
+    if (changed) reset()
+    const scale = $('#height').valueAsNumber
+    detail.hidden = true
+    $('#heightFilter').hidden = !tilted || (key==='reports' && !!tracks)
+    $('#waitFilter').hidden = $('#typeFilter').hidden = key!=='visits'
+    $('#speedFilter').hidden = key!=='fixes'
+    $('#export').hidden = key!=='visits' && key!=='fixes'
+    $('#export').disabled = $('#waiting').textContent==='0'
+    $('#knots').textContent = `${$('#velocity').value} kn`
+    $('#threshold').textContent = `${$('#minimum').value} d`
+    $('#factor').textContent = `${scale}×`
+    if (key==='fleet') {
+      viewer.clock.currentTime = C.JulianDate.fromIso8601('2024-01-01T00:05:00Z')
+      locate(chosen,false)
+      return
+    }
+    const stamp = $('time').dateTime
+    viewer.clock.currentTime = C.JulianDate.fromIso8601(stamp.includes('T')?stamp:stamp+'T12:00:00-07:00')
+    data.entities.removeAll()
+    const add = opts=>data.entities.add(opts)
+    const column = (lon,lat,height,radius,ink,description)=>{
+      if (tilted && height>0) add({
+        position:pos(lon,lat,height/2),description,
+        cylinder:{length:height,topRadius:radius,bottomRadius:radius,material:color(ink).withAlpha(.8)},
+      })
+      add({position:pos(lon,lat,height),description,point:{
+        pixelSize:9,color:color(ink),outlineColor:color('#122431'),outlineWidth:1,
+      }})
+    }
+    if (key==='visits') {
+      for (const f of route.features) {
+        const coords = f.geometry.coordinates
+        if (f.geometry.type==='LineString') add({polyline:line(coords.flat(),'#e5dbb4ad',2),description:'Representative approach via Queens Gate · 160.1 km'})
+        else if (f.properties.width_m) add({position:pos(...coords,12),point:{color:C.Color.WHITE,pixelSize:8},
+          description:`${f.properties.name}\nApprox. ${f.properties.width_m} m · ${f.properties.visits_through} visits`})
+      }
+      for (const v of filtered(index)) {
+        if (!v['Waited at lon']) continue
+        const wait = Number(v['Days waiting'])
+        const info = `${v.Ship} · ${v.Type}\n${wait} days · ${v.Gate==='other'?'Gate unknown':v.Gate}\nSlowed ${v['First slowed'].slice(5,16).replace('T',' ')} PDT\nEntered ${v['Entered the harbour'].slice(5,16).replace('T',' ')} PDT\nLength ${v['Length m']?v['Length m']+' m':'unknown'} · Draft ${v['Draft m']?v['Draft m']+' m':'unknown'}`
+        column(+v['Waited at lon'],+v['Waited at lat'],tilted?wait*580*scale:0,300,
+          v.Type==='Tanker'?'#a6dbdc':'#ffac68',info)
+      }
+      $('#mapnote').textContent = `Median stops · Orange cargo / blue tanker · ${tilted?'Height = days waited':'Select a point'} · Plotlay / © OSM`
+    } else if (key==='hours') {
+      const [n,pings] = hours[index]
+      const boundary = [-118.35,33.55,-118.05,33.55,-118.05,33.75,-118.17,33.75,-118.17,33.70,-118.27,33.70,-118.27,33.75,-118.35,33.75,-118.35,33.55]
+      const height = tilted ? n*85*scale : 0
+      add({polygon:{hierarchy:C.Cartesian3.fromDegreesArray(boundary),height,extrudedHeight:0,material:color('#ffac684d')},
+        polyline:line(boundary,'#ffac68',2),description:`${n} cargo and tanker vessels in the study zone\n${pings} AIS fixes in the wider area`})
+      $('#mapnote').textContent = `Cargo + tanker study zone · ${tilted?'Height = vessels':'Hourly counts, not positions'}`
+    } else if (key==='reports' && !tracks) {
+      const [,waiting,berthed] = report
+      for (const [x,y,count,ink,label] of [
+        [-118.245,33.65,waiting,'#ffac68','WAITING'],[-118.218,33.727,berthed,'#a6dbdc','AT BERTH'],
+      ]) {
+        if (tilted) column(x,y,count*80*scale,920,ink,`${count} container ships · ${label}\nSymbolic location`)
+        else add({position:pos(x,y,100),billboard:{
+          image:tally(count,ink,label),scale:innerWidth<760 ? .32 : .5,
+          scaleByDistance:new C.NearFarScalar(55000,1,125000,.48),
+        }})
+      }
+      $('#mapnote').textContent = (tilted?'Height = ships':'1 dot = 1 ship')+' · Counts, not positions'
+    } else {
+      const observations = key==='fixes' ? selectedTracks(index) : tracks[index]
+      let total = 0
+      for (const [id,points] of observations) {
+        const {lines,slowMs} = segments(points)
+        total += slowMs
+        for (const path of lines) {
+          if (path.length>2) data.entities.add({polyline:line(path,'#ffac68a0',1.7)})
+          else data.entities.add({position:pos(...path),point:{pixelSize:3,color:color('#ffac68')}})
+        }
+        const last = points.at(-1)
+        const ship = key==='fixes' && fleet.find(v=>v.id===id)
+        const info = (ship?`${ship.name} · ${ship.length} m\n`:'')+`Last fix · ${new Date(last.time).toISOString().slice(11,19)} UTC\n${last.lat}°, ${last.lon}°\n${points.length} fixes${key==='fixes'?` · ${last.speed} kn`:''}`
+        column(last.lon,last.lat,tilted && key==='fixes'?last.speed*55*scale:0,40,'#fff4de',info)
+      }
+      $('#mapnote').textContent = key==='fixes'
+        ? `Jan 2024 · White = last fix · ${tilted?'Height = speed in knots':'Select a fix'}`
+        : `${observations.size} AIS ${observations.size===1?'vessel':'vessels'} · All types · ${(total/3600000).toFixed(1)} low-speed vessel-hours`
+    }
+    scene.requestRender()
+  }
+  $('#upload').onclick = ()=>{
+    if (tracks) {
+      tracks = null
+      $('#upload').lastChild.textContent = ' AIS'
+      update(...current)
+    } else $('#csv').click()
+  }
+  $('#csv').onchange = async event=>{
+    if (!event.target.files.length) return
+    $('#upload').disabled = true
+    $('#upload').lastChild.textContent = ' …'
+    $('#error').hidden = true
+    try {
+      tracks = await loadTracks([...event.target.files])
+      update(...current)
+    } catch(error) { notify(error) }
+    finally {
+      $('#upload').lastChild.textContent = tracks?' Clear':' AIS'
+      $('#upload').disabled = false
+      event.target.value = ''
+    }
+  }
+  function locate(index,closeup) {
+    chosen = index
+    $('#mapShip').selectedIndex = index
+    const ship = fleet[index]
+    if (closeup) camera.setView({destination:pos(ship.lon,ship.lat,3600)})
+    data.entities.removeAll()
+    fleet.forEach((v,i)=>{
+      const active = i===index
+      data.entities.add({id:'fleet-'+v.id,position:pos(v.lon,v.lat),
+        billboard:{image:icon,width:active?38:30,height:active?38:30,
+          color:color(active?'#ffac68':'#b9f4f1'),rotation:-C.Math.toRadians(v.heading),
+          alignedAxis:C.Cartesian3.UNIT_Z,disableDepthTestDistance:Infinity},
+        label:active?{text:v.name,font:'bold 13px sans-serif',showBackground:true,
+          pixelOffset:new C.Cartesian2(0,-29),disableDepthTestDistance:Infinity}:undefined,
+      })
+    })
+    const description = `${ship.name} · Cargo ship\n${ship.length} × ${ship.beam} m · Draft ${ship.draft} m\nFirst fix · ${new Date(ship.time*1000).toISOString().slice(11,19)} UTC`
+    $('#mapnote').textContent = 'Jan 1, 2024 · Select a ship · Switch to 3D to explore'
+    detail.textContent = description
+    detail.hidden = false
+    scene.requestRender()
+  }
+  const lab = await createLab({C,viewer,read,notify,byHour,fixes,fleet,icon,setViews,restore:()=>{
+    setViews(!tilted)
+    data.show = entities.show = true
+    if (tilted) scene.morphTo3D(0)
+    else scene.morphTo2D(0)
+    reset()
+    update(...current)
+  },hide:()=>{
+    data.show = entities.show = false
+    if (cloud) cloud.show = false
+  }})
+  return {update,hours,metrics,locate,lab,flat:()=>perspective(false)}
+}

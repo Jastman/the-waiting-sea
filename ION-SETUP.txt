@@ -1,0 +1,39 @@
+SOUNDINGS / THE WAITING SEA
+
+Only one file needs uploading to https://ion.cesium.com/
+
+1. Upload san-pedro-ais-2024-01-01.las as a point cloud, tile to 3D Tiles
+   and retain RGB color. Use the embedded EPSG:32611 coordinate system,
+   metres, ellipsoid heights. All 53,643 points use zero display height.
+   This is vessel traffic, NOT measured terrain. Record the new asset ID.
+
+2. Enable these existing assets from the Cesium ion Asset Depot. Do not
+   upload copies. Check the provider terms and your account's entitlement.
+       1        Cesium World Terrain (land backdrop only)
+       3830182  Google Maps Satellite (2D)
+       2426648  Cesium World Bathymetry (Voyage lab)
+
+3. Create ONE public browser token with assets:read restricted to the
+   three IDs above and your new point cloud ID. Restrict allowed origins
+   to your deployed site and any local test URL you intend to use.
+   Do not share account, upload, management or write credentials.
+
+4. In the app: Data & sources > Connect Cesium ion. Enter the public read
+   token and your point cloud ID. Connect reloads the page. Clear removes
+   the tab-specific override. For a site-wide default, edit ion-config.json
+   in the deployed site (public/ion-config.json for source builds):
+   {"assetId":1234567,"accessToken":"YOUR_RESTRICTED_PUBLIC_BROWSER_TOKEN"}
+   Replace 1234567. This file is publicly readable; do not commit secrets.
+
+5. Explore > 3D: inland terrain replaces the Blender ranges after loading.
+   Explore > 2D: Satellite is enabled automatically with a token.
+   Explore > 2D > Jan 2024 AIS tracks > Extrude data > Stream all-day ion cloud.
+   Explore > 2D > Voyage lab > World bathymetry: regional terrain only.
+
+The animated port, vessel GLBs, weather volume, offline chart, tide series
+and time-indexed AIS data are served with the app. No other ion uploads
+are required. Survey comparisons use local CSV import, not ion terrain.
+
+AIS: MarineCadastre.gov (USCG, BOEM, NOAA); January extract via
+https://github.com/sadiqali1212/Los-Angles-and-LongBeach-PortCongestion-Analysis
+Recreate with export_ion.py in the source distribution.

@@ -1,0 +1,268 @@
+# The Waiting Sea
+
+The prebuilt site runs without API keys. From this directory run
+`python -m http.server 8000 --bind 127.0.0.1 --directory dist`
+and open http://127.0.0.1:8000. Serve `dist` over HTTP, not via `file://`.
+Prebuilt site-only ZIP: extract it and serve the folder containing index.html
+instead of `dist`. `report.html` is the accompanying public field report.
+
+## GitHub Pages
+
+Create an empty public GitHub repository. Under Settings → Pages select
+GitHub Actions. Push this source directory, including `.github/workflows/pages.yml`,
+to `main`. The workflow builds and deploys `dist` with relative URLs for
+project Pages. The site is served at the URL in the Pages deployment; the
+field report is at `report.html` under that URL. No token is needed to build.
+
+For development use Node 22.12+ and `npm ci && npm run dev`. To check the
+production build run `npm run build`, `npx playwright install chromium`, then
+`npm test`. Set `CAPTURE=1` to record browser views during the test.
+
+## Netlify
+
+Use `netlify.toml` for a Git-connected site (Node 22, `npm run build`,
+publish `dist`). For manual deployment, upload the **contents** of `dist`
+with `index.html` at the root. Do not publish the source directory.
+
+## Explore
+
+Choose **Explore**, then **2D** for a top-down Cesium chart of the seven
+ships. Select a heading-oriented ship icon or choose its name. **3D**
+returns to the Blender model for the selected ship. Within Voyage lab the
+same switch changes the replay camera without changing the timestamp.
+
+The landing page is a Blender render. Explore 3D loads the scene geometry.
+Drag to orbit, use the wheel to zoom or right-drag to pan. WASD translates,
+Q/E descends/ascends and Shift accelerates. On touch, use a two-finger pan
+or pinch. Face sun aligns the view with the solar azimuth. The slider changes
+local time on the October date selected in Harbor. SunCalc drives the sky,
+directional light, shadows and water highlights at 33.675 N, 118.21 W.
+Weather drives light intensity and cloud shapes. The velocity-buffer
+blur starts disabled when the device requests reduced motion.
+
+Choose one of seven cargo ships by name or use the previous and next buttons.
+Click a ship in the 3D view to focus it. The ship card lists reported
+dimensions, first speed and heading, coordinates, and a summary of the day.
+Locate in 2D zooms to the ship's first fix.
+The fleet uses the first five minutes of January 1, 2024 UTC; the weather
+controls operate independently. Each vessel uses the shared Blender hull
+scaled to its AIS length and beam with its reported heading. Hull paint,
+container layout and terminal geometry are design choices.
+
+### Port operations
+
+Choose **Explore → 3D → Port operations**. The 152-second port call loops
+from approach through three ship-to-truck transfers and departure. Select
+Arrival, Lift, Handoff or Exit to jump in time. Dragging the timeline pauses
+the action. Play at 1×, 2× or 4×; reduced-motion users start paused.
+The camera menu jumps between six locations without changing the clock.
+Use the same orbit, pan, zoom and flight controls to explore freely.
+**AIS fleet** returns to the previously selected recorded vessel.
+
+This is a compressed simulation of a container terminal, not a live feed,
+surveyed port layout or replay of a named ship. The Blender carrier is
+295 m long. Hoists, vehicles, yard movements and pedestrian routes use the
+simulation clock, independent of the weather and solar controls.
+Run `TERMINAL=1 python model.py` with the Blender dependencies listed
+below to regenerate `terminal.blend` and `public/terminal.glb`. The
+movable boxes use positions derived from the carrier's seeded stack layout.
+
+### Real-time ocean
+
+The live ocean follows the [spectral ocean skill](https://github.com/scottstts/Threejs-Awesome-Graphics-Agent-Skills/tree/9384ecd3073733427b21748eb07d10b288142392/skills/threejs-spectral-ocean).
+`graphics/ocean-spectrum-check.mjs` adapts Scott Sun's MIT-licensed
+JONSWAP generator and CPU reference for repeatable browser use. WebGPU
+computes three 128 x 128 inverse FFTs over 147, 27 and 5.3 metre patches,
+with separate wavelength bands. WebGL2 uses 64 x 64 CPU transforms.
+The Blender grid follows the camera while the wave phases stay in world
+coordinates. Wind controls wave energy and direction; rain adds fine
+roughness. The fixed 18 km fetch and 1.5–18 m/s simulation wind range
+model local wind waves, not measured swell or a forecast of harbor conditions.
+
+Run `node graphics/ocean-spectrum-check.mjs --self-test` for spectral checks.
+`node --test spectrum.test.js` compares WebGPU height, compression and both
+slopes against the CPU reference at two wind speeds using a software adapter.
+See `graphics/LICENSE` for the license.
+
+### Weather
+
+Use the cloud-and-sun icon immediately left of sound to configure 3D
+weather. Escape, another click on the icon or clicking outside dismisses
+the panel. Explore starts with an offline marine cloud preset. Choose Current for
+Open-Meteo's model-based current conditions (15-minute refresh, local sun
+time locked to the reading), or Historical for hourly reanalysis on the
+October 2021 date selected in Harbor. These modes send the fixed bay
+coordinates, not your device location. The app explicitly switches back to
+Marine if a reading is unavailable, invalid or stale. Clear, Sea fog and
+Rain are also simulated presets. The historical mode estimates visibility
+from precipitation. Millimetres refer to the API reporting interval, not a
+rainfall rate. Wind is reported as direction from, clockwise from north.
+Weather data: [Open-Meteo](https://open-meteo.com/) under CC BY 4.0.
+The free API is for noncommercial use; review service terms before deployment.
+
+The local WebGPU/TSL shader adapts the bounded march, layered density,
+light extinction and surface response guidance from
+[Threejs Awesome Graphics Agent Skills](https://github.com/scottstts/Threejs-Awesome-Graphics-Agent-Skills/tree/9384ecd3073733427b21748eb07d10b288142392/skills/threejs-volumetric-clouds).
+`graphics/march-plan.mjs` is the original MIT-licensed planner (see
+`graphics/LICENSE`). `node --test weather.test.js` checks the 24-step,
+12 km plan. The shader uses a local 650–1,500 m slab instead of a planetary
+shell. Rebuild its periodic density texture using `python graphics/volume.py`
+with NumPy. The weather feed does not locate or reconstruct individual clouds.
+
+The speaker toggles a local 79-second Venice Beach wave recording, not a
+recording of the 2021 queue: stomachache, Freesound 157881 (CC0), via
+https://github.com/fspecii/focus-ambient-sounds/tree/950ffa20917d8220927006351b7716e494e50284
+converted to MP3 with short fades.
+
+## Voyage lab
+
+Open **Explore → 2D → Voyage lab**, jump there from Port operations or choose
+OOCL POLAND in Explore 3D and select **Replay departure**. The five studies
+share a Cesium camera and a UTC replay cursor. The separate WebGPU terminal
+retains its own simulation clock; it is not the observed departure.
+
+- **Beneath the keel**: select Underwater to view the measured or scenario
+  cell beneath the reference point. Drag the profile or choose the shallowest
+  of 301 time samples. The colored profile shows the later grid depth vs.
+  time, not distance. The orange line is the selected draft minus tide.
+  Static gap = depth below MLLW + predicted tide above MLLW − draft.
+  This is a single point, not the swept footprint or a safe passage window.
+- **Replay departure**: 28 AIS reports, Jan 1 2024 01:05:29–01:36:58 UTC.
+  Select Play for 30× playback, or use the scrubber. Position and speed
+  interpolate between fixes up to 180 seconds apart. Course follows track
+  segments, not reported heading. Nearby white dots use the same clock.
+  The Blender carrier uses the reported dimensions, not a hull survey.
+  `REPLAY=1 python model.py` rebuilds the draft-adjustable replay GLB.
+- **Seabed change**: swipe between epochs, or select Show change. Draw a
+  polygon on the north-up inset. The estimate sums depth change × 2,500 m²
+  for paired cell centers inside the outline. No polygon selects the whole
+  inset. Separate deeper/shallower totals are not a cause attribution or a
+  significance test. Missing cells are excluded, never zero-filled.
+- **Channel traffic**: select a route position and compare two UTC hours
+  in a 600 m radius. Counts are distinct identifiers, speed bins count
+  fixes, and slow minutes sum only consecutive in-area fixes under 0.5 kn
+  at most three minutes apart. No interpolation across hour boundaries.
+- **What if?**: compare two draft and tide combinations at one position.
+  Copy a second reported draft or adjust manually. Changes do not modify
+  the original observations. Export the current study as standalone HTML
+  with the map, profile and assumptions. Open it to print or save as PDF.
+
+**Data boundary:** the included A/B depths are mathematical scenarios,
+not surveys. Use **CSV template** and provide one file with
+`date,datum,lon,lat,depth_m,uncertainty_m`. Retain only measured cells,
+one row per date per center. Supply exactly two ISO dates, `MLLW`, WGS84
+decimal degrees and nonnegative depth and uncertainty in metres. Grid origin
+is −118.22°, 33.75°; local X = 92,650 × Δlongitude, Y = 110,920 × Δlatitude.
+Cell centers are 25 + 50n metres on both axes; coordinate tolerance 0.5 m.
+Resample surveys and transform vertical datums before importing. The
+later grid drives the profile and point gap; gaps show Unknown. Inputs
+stay local. The displayed uncertainty is the supplied depth uncertainty,
+not the total uncertainty of the clearance calculation.
+
+Run `node tides.js` to rebuild six-minute harmonic predictions for Jan 1
+UTC from 37 public-domain NOAA Los Angeles Outer Harbor station 9410660
+constituents via the Neaps tide database and predictor, using MSL minus
+MLLW as the offset. Station predictions are not observed water levels or
+a spatial tide model. No squat, vessel motion or safety margins are included.
+Not for navigation.
+
+**World bathymetry** streams Cesium ion terrain asset 2426648 with 5 m
+contours. Set `accessToken` in `public/ion-config.json` before building
+or `dist/ion-config.json` after building. Use a restricted public read token
+authorized for that asset. No LAS upload is needed for terrain. The terrain
+is regional context only: its heights are not used as MLLW soundings. Turn
+it off for the local cell cutaway. The local scene uses zero as its MLLW
+display reference, not an ellipsoid-to-chart-datum transformation.
+
+## Optional Cesium ion streaming
+
+See `ION-SETUP.txt`. Use a single restricted public `assets:read` token
+for the uploaded LAS asset and three Asset Depot IDs: 1 (World Terrain),
+3830182 (Google Maps Satellite) and 2426648 (World Bathymetry). In
+**Data & sources → Connect Cesium ion**, enter the token and LAS ID to
+override the deployment configuration for this tab. Connect reloads the
+app. Clear removes the override. Do not commit private credentials.
+
+Explore samples World Terrain at level 10 on a 150 m grid across a 24 km
+window centered on the initial ship. The inland mask excludes the port,
+open water and shoreline cells using GSHHG and a geographic buffer.
+Only the background ranges are replaced. The terminal and ocean remain
+Blender and WebGPU geometry. These ellipsoid heights are visual context,
+not survey data. Without terrain access the Blender ranges remain.
+
+1. In https://ion.cesium.com/ upload `san-pedro-ais-2024-01-01.las`
+   as a point cloud, tile to 3D Tiles, and keep the source RGB colors.
+   The embedded projection is WGS 84 / UTM zone 11N (EPSG:32611), metres.
+   Use ellipsoid height, not geoid correction. Check placement at San Pedro Bay.
+2. After tiling, enter the numeric ion asset ID and a public, asset-restricted
+   `assets:read` token in `dist/ion-config.json` for the prebuilt app, or in
+   `public/ion-config.json` before building. Restrict the token to your
+   app's allowed URLs. This file is public; never use private or write credentials.
+3. Under Explore → 2D select Jan 2024 · AIS tracks → Extrude data → Stream all-day ion cloud.
+   This optional, static context layer is independent of the hourly timeline
+   and filters. Turn it off for a single hour. The app does not upload data.
+
+The LAS contains 53,643 real AIS position reports, not bathymetry or lidar.
+Z is a constant 0 m display reference, not a height measurement. RGB encodes
+speed below 0.5 knots (blue) vs. at least 0.5 (orange). LAS intensity stores
+tenths of a knot, GPS time uses adjusted standard GPS seconds. Tiling may
+omit attributes and coincident points. Retain the JSON for time analysis.
+Rebuild with `pip install laspy==2.7.0 pyproj numpy` and `python export_ion.py`.
+
+## Interactive bay
+
+Select a historical dataset in 2D and use **Extrude data** to inspect
+height columns on the globe. Drag to pan, wheel to zoom,
+and Ctrl-drag in 3D to orbit. Select individual points or columns for details.
+The height slider changes the visual scale, never the recorded measurements.
+The offline chart needs no token. Google Maps Satellite streams via ion
+in 2D when configured. Its imagery is independent of the historical date.
+The satellite layer turns off in 3D and cannot be exported in briefings.
+
+- October 2021 port reports are daily container ship counts, not positions.
+- October hourly AIS covers 96 hours of derived cargo and tanker counts in
+  a study zone. The wider fix count includes positions outside that zone.
+- September 2021 visits accumulate by first slowdown date. Filter by type
+  and minimum wait. Columns show the final estimated time to entry in days,
+  even if the entry fell after the selected date. Missing locations are not
+  plotted and export as null geometry. The line is a representative approach.
+- January 1, 2024 tracks show one UTC hour at a time. Height is last observed
+  speed in knots. The speed filter retains the whole hour of points for
+  matching vessels. GeoJSON exports the filtered observations, not the lines.
+
+## Artwork
+
+Open `harbor.blend` in Blender 4.3. The ship, cranes, distant vessels,
+mountains, ocean and procedural sky are editable in Blender.
+The world texture is packed. The web app uses a
+Cycles render with animated reflections and a separate orbitable GLB export
+of the same vessel. Three.js selects WebGPU when available, otherwise WebGL2.
+CesiumJS renders the geographic view separately.
+
+To regenerate the original artwork (overwrites the scene, GLB and WebP), use
+Python 3.11 with `pip install bpy==4.3.0 "numpy<2" pillow` and run
+`SAVE=1 WIDTH=2304 SAMPLES=14 python model.py` from this directory.
+Then run `python export_scene.py` to rebuild `public/port.glb` with the
+variable-density ocean grid and generate the fine ripple map.
+
+## Records and shoreline
+
+Data & sources in the app links each daily report and explains the estimates.
+Run `python archive.py` to regenerate the bundled extracts from pinned public
+sources listed in the script. September data: Plotlay (CC BY 4.0), AIS from
+USCG Navigation Center, BOEM, NOAA Office for Coastal Management; breakwaters
+© OpenStreetMap contributors (ODbL). October hourly statistics: Adwaith Pajith's
+Marine Cadastre analysis. January tracks: sadiqali1212's LA/Long Beach AIS
+extract, grouped by UTC hour with numeric IDs and separate cargo profiles.
+
+No October 2021 individual tracks are bundled. Select Explore → 2D → Port reports → AIS to import Marine Cadastre
+CSV files with MMSI, BaseDateTime (UTC), LAT, LON and SOG (knots). Use a
+small San Pedro Bay extract. To cover four Pacific days include October
+18 through October 22, 2021 UTC. The last seven hours of October 21 local
+time occur on October 22 UTC. The track summary is not a queue estimate.
+
+`public/shore.json` is a regional extract of GSHHG (Wessel and Smith,
+https://www.soest.hawaii.edu/pwessel/gshhg/), distributed under LGPL.
+To reproduce the extract run `pip install basemap==1.4.1 basemap-data-hires==2.0.0`
+in a Python 3.11 environment and `python coast.py`. The rendered coastline
+does not represent berth boundaries. Not for navigation.

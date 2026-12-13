@@ -1,0 +1,152 @@
+Ship,First slowed,Entered the harbour,Days waiting,Length m,Type,Draft m,Gate,Port,Waited at lon,Waited at lat
+V001,2021-09-01T01:38-07:00,2021-09-12T04:09-07:00,11.11,336,Container or cargo ship,14.0,Angels Gate,Los Angeles,-118.1184,33.6962
+V002,2021-09-01T06:16-07:00,2021-09-01T06:16-07:00,0.0,240,Container or cargo ship,11.8,Queens Gate,Long Beach,,
+V003,2021-09-01T13:02-07:00,2021-09-03T16:10-07:00,2.13,179,Tanker,12.1,Queens Gate,Los Angeles,-118.1462,33.7291
+V004,2021-09-01T19:05-07:00,2021-09-01T23:57-07:00,0.2,,Container or cargo ship,,Angels Gate,Los Angeles,-118.3117,33.3377
+V005,2021-09-01T20:45-07:00,2021-09-14T18:26-07:00,12.9,265,Container or cargo ship,11.1,Angels Gate,Los Angeles,-118.1108,33.6672
+V006,2021-09-01T22:34-07:00,2021-09-03T15:39-07:00,1.71,183,Tanker,13.2,Queens Gate,Los Angeles,-118.2282,33.7218
+V007,2021-09-02T04:41-07:00,2021-09-02T04:41-07:00,0.0,262,Container or cargo ship,10.7,Queens Gate,Long Beach,,
+V008,2021-09-02T11:06-07:00,2021-09-05T05:35-07:00,2.77,294,Container or cargo ship,11.1,Angels Gate,Los Angeles,-118.123,33.6365
+V009,2021-09-02T12:04-07:00,2021-09-09T04:44-07:00,6.69,334,Container or cargo ship,14.2,Angels Gate,Los Angeles,-118.0789,33.6299
+V010,2021-09-02T14:13-07:00,2021-09-02T14:13-07:00,0.0,260,Container or cargo ship,12.6,Queens Gate,Long Beach,,
+V011,2021-09-02T15:47-07:00,2021-09-02T15:47-07:00,0.0,272,Container or cargo ship,12.4,Queens Gate,Long Beach,,
+V012,2021-09-02T16:35-07:00,2021-09-06T10:27-07:00,3.74,250,Tanker,14.8,Queens Gate,Long Beach,-118.1439,33.7047
+V013,2021-09-02T19:30-07:00,2021-09-03T23:18-07:00,1.16,228,Container or cargo ship,11.4,Queens Gate,Long Beach,-118.2255,33.739
+V014,2021-09-02T22:53-07:00,2021-09-18T14:57-07:00,15.67,294,Container or cargo ship,13.6,Queens Gate,Long Beach,-118.1568,33.7057
+V015,2021-09-03T01:13-07:00,2021-09-03T01:13-07:00,0.0,265,Container or cargo ship,10.7,Queens Gate,Long Beach,,
+V016,2021-09-03T05:30-07:00,2021-09-03T05:30-07:00,0.0,199,Container or cargo ship,9.8,Queens Gate,Long Beach,,
+V017,2021-09-03T05:43-07:00,2021-09-03T05:43-07:00,0.0,,Container or cargo ship,,Angels Gate,Los Angeles,,
+V018,2021-09-03T12:18-07:00,2021-09-03T12:18-07:00,0.0,183,Tanker,13.0,Queens Gate,Long Beach,,
+V019,2021-09-03T14:08-07:00,2021-09-11T06:56-07:00,7.7,328,Container or cargo ship,14.8,Queens Gate,Long Beach,-118.201,33.6841
+V020,2021-09-03T17:01-07:00,2021-09-20T06:35-07:00,16.57,330,Container or cargo ship,14.6,Queens Gate,Long Beach,-118.0638,33.6381
+V021,2021-09-03T19:30-07:00,2021-09-11T07:02-07:00,7.48,366,Container or cargo ship,14.4,Queens Gate,Los Angeles,-118.0583,33.6141
+V022,2021-09-04T02:58-07:00,2021-09-19T15:07-07:00,15.51,304,Container or cargo ship,12.0,Angels Gate,Los Angeles,-118.2007,33.6947
+V023,2021-09-04T06:20-07:00,2021-09-11T03:07-07:00,6.87,285,Container or cargo ship,12.7,Angels Gate,Los Angeles,-118.0226,33.606
+V024,2021-09-04T08:04-07:00,2021-09-04T08:04-07:00,0.0,199,Container or cargo ship,,Angels Gate,Los Angeles,,
+V025,2021-09-04T08:19-07:00,2021-09-13T04:00-07:00,8.82,333,Container or cargo ship,14.5,Angels Gate,Los Angeles,-118.1381,33.6604
+V026,2021-09-04T10:01-07:00,2021-09-19T14:10-07:00,15.17,294,Container or cargo ship,13.6,Queens Gate,Long Beach,-118.1221,33.6778
+V027,2021-09-04T13:42-07:00,2021-09-05T05:02-07:00,0.64,251,Tanker,15.0,Queens Gate,Long Beach,-118.3441,33.5263
+V028,2021-09-05T01:33-07:00,2021-09-07T02:06-07:00,2.02,316,Container or cargo ship,14.5,Angels Gate,Los Angeles,-118.4485,33.6352
+V029,2021-09-05T02:36-07:00,2021-09-05T02:36-07:00,0.0,199,Container or cargo ship,10.0,Queens Gate,Long Beach,,
+V030,2021-09-05T03:44-07:00,2021-09-05T03:44-07:00,0.0,176,Container or cargo ship,9.6,Queens Gate,Long Beach,,
+V031,2021-09-05T04:05-07:00,2021-09-11T08:33-07:00,6.19,398,Container or cargo ship,14.5,Angels Gate,Los Angeles,-118.1544,33.6598
+V032,2021-09-05T04:33-07:00,2021-09-05T04:33-07:00,0.0,217,Container or cargo ship,12.5,Queens Gate,Long Beach,,
+V033,2021-09-05T05:00-07:00,2021-09-07T22:42-07:00,2.74,102,Tanker,6.6,Queens Gate,Los Angeles,-118.1746,33.743
+V034,2021-09-05T05:19-07:00,2021-09-07T10:18-07:00,2.21,336,Tanker,15.0,Queens Gate,Long Beach,-118.4353,33.5379
+V035,2021-09-05T05:43-07:00,2021-09-16T06:03-07:00,11.01,270,Container or cargo ship,13.0,Angels Gate,Los Angeles,-118.1367,33.6789
+V036,2021-09-05T06:28-07:00,2021-09-17T20:17-07:00,12.58,369,Container or cargo ship,14.7,Angels Gate,Los Angeles,-118.1409,33.6365
+V037,2021-09-05T07:00-07:00,2021-09-06T04:28-07:00,0.89,183,Tanker,12.2,Queens Gate,Long Beach,-118.4417,33.5551
+V038,2021-09-05T07:21-07:00,2021-09-24T08:08-07:00,19.03,189,Container or cargo ship,12.4,Angels Gate,Los Angeles,-118.1538,33.7154
+V039,2021-09-05T10:04-07:00,2021-09-09T15:53-07:00,4.24,,Tanker,,Queens Gate,Long Beach,-118.1444,33.7038
+V040,2021-09-05T10:40-07:00,2021-09-10T13:08-07:00,5.1,335,Container or cargo ship,15.0,Angels Gate,Los Angeles,-118.6161,33.664
+V041,2021-09-05T11:14-07:00,2021-09-15T04:46-07:00,9.73,365,Container or cargo ship,16.0,Queens Gate,Long Beach,-118.215,33.6777
+V042,2021-09-05T14:27-07:00,2021-09-05T14:27-07:00,0.0,174,Tanker,11.3,Angels Gate,Los Angeles,,
+V043,2021-09-05T21:00-07:00,2021-09-06T11:09-07:00,0.59,189,Container or cargo ship,12.8,Queens Gate,Long Beach,-118.5563,33.5998
+V044,2021-09-06T00:00-07:00,2021-09-14T06:23-07:00,8.27,366,Container or cargo ship,15.6,Angels Gate,Los Angeles,-118.1298,33.6864
+V045,2021-09-06T06:00-07:00,2021-09-06T08:44-07:00,0.11,186,Tanker,,Queens Gate,Long Beach,-118.1066,33.4646
+V046,2021-09-06T10:24-07:00,2021-09-12T04:15-07:00,5.74,366,Container or cargo ship,15.6,Queens Gate,Los Angeles,-118.0493,33.6074
+V047,2021-09-06T11:04-07:00,2021-09-07T14:18-07:00,1.13,179,Container or cargo ship,,Queens Gate,Long Beach,-118.1634,33.7351
+V048,2021-09-06T12:24-07:00,2021-09-08T05:43-07:00,1.72,349,Container or cargo ship,14.5,Queens Gate,Long Beach,-118.5967,33.6037
+V049,2021-09-06T12:35-07:00,2021-09-20T02:16-07:00,13.57,330,Container or cargo ship,14.0,Queens Gate,Los Angeles,-118.1556,33.6492
+V050,2021-09-06T13:20-07:00,2021-09-06T13:20-07:00,0.0,174,Tanker,11.4,Angels Gate,Los Angeles,,
+V051,2021-09-06T13:51-07:00,2021-09-07T05:15-07:00,0.64,199,Container or cargo ship,9.7,Queens Gate,Long Beach,-117.8427,33.0302
+V052,2021-09-06T16:31-07:00,2021-09-08T05:18-07:00,1.53,300,Container or cargo ship,11.4,Queens Gate,Los Angeles,-118.2217,33.7261
+V053,2021-09-06T17:48-07:00,2021-09-07T06:07-07:00,0.51,180,Container or cargo ship,6.5,Angels Gate,Los Angeles,-118.5228,33.6225
+V054,2021-09-06T21:38-07:00,2021-09-19T05:34-07:00,12.33,294,Container or cargo ship,13.5,Angels Gate,Los Angeles,-118.1276,33.707
+V055,2021-09-07T03:00-07:00,2021-09-07T03:00-07:00,0.0,366,Container or cargo ship,13.0,Queens Gate,Long Beach,,
+V056,2021-09-07T04:45-07:00,2021-09-07T04:45-07:00,0.0,247,Container or cargo ship,10.3,Queens Gate,Long Beach,,
+V057,2021-09-07T06:39-07:00,2021-09-07T06:39-07:00,0.0,175,Container or cargo ship,8.8,Angels Gate,Los Angeles,,
+V058,2021-09-07T14:07-07:00,2021-09-07T14:07-07:00,0.0,334,Container or cargo ship,14.7,Queens Gate,Long Beach,,
+V059,2021-09-07T14:15-07:00,2021-09-21T05:05-07:00,13.62,366,Container or cargo ship,14.6,Queens Gate,Los Angeles,-118.0576,33.6116
+V060,2021-09-07T14:25-07:00,2021-09-08T15:43-07:00,1.05,272,Tanker,17.5,Queens Gate,Long Beach,-118.2035,33.7312
+V061,2021-09-07T14:37-07:00,2021-09-07T14:37-07:00,0.0,208,Container or cargo ship,9.8,other,Long Beach,,
+V062,2021-09-07T19:13-07:00,2021-09-08T00:14-07:00,0.21,,Container or cargo ship,,Angels Gate,Los Angeles,-118.3117,33.3377
+V063,2021-09-07T23:19-07:00,2021-09-14T03:56-07:00,6.19,334,Container or cargo ship,14.2,Angels Gate,Los Angeles,-118.1397,33.6685
+V064,2021-09-08T03:41-07:00,2021-09-11T02:37-07:00,2.96,300,Container or cargo ship,,Queens Gate,Long Beach,-118.3164,33.4878
+V065,2021-09-08T03:54-07:00,2021-09-18T05:59-07:00,10.09,258,Container or cargo ship,12.8,Angels Gate,Los Angeles,-118.0328,33.6163
+V066,2021-09-08T04:15-07:00,2021-09-11T04:51-07:00,3.02,366,Container or cargo ship,15.5,Queens Gate,Long Beach,-118.3,33.5626
+V067,2021-09-08T05:00-07:00,2021-09-08T06:04-07:00,0.04,349,Container or cargo ship,15.5,Angels Gate,Los Angeles,-118.2163,33.6248
+V068,2021-09-08T13:25-07:00,2021-09-20T00:03-07:00,11.44,336,Container or cargo ship,14.0,Angels Gate,Los Angeles,-118.122,33.667
+V069,2021-09-08T16:45-07:00,2021-09-11T10:40-07:00,2.75,336,Tanker,15.0,Queens Gate,Long Beach,-118.3356,33.5025
+V070,2021-09-08T17:10-07:00,2021-09-25T06:29-07:00,16.55,260,Container or cargo ship,9.3,Queens Gate,Long Beach,-118.0553,33.6271
+V071,2021-09-08T19:06-07:00,2021-09-08T23:43-07:00,0.19,,Container or cargo ship,,Angels Gate,Los Angeles,-118.3117,33.3378
+V072,2021-09-09T01:21-07:00,2021-09-14T14:38-07:00,5.55,200,Container or cargo ship,7.9,Queens Gate,Long Beach,-118.1594,33.7351
+V073,2021-09-09T07:22-07:00,2021-09-21T04:58-07:00,11.9,333,Container or cargo ship,13.0,Angels Gate,Los Angeles,-118.1148,33.6531
+V074,2021-09-09T08:40-07:00,2021-09-09T20:07-07:00,0.48,199,Container or cargo ship,,Angels Gate,Los Angeles,-118.0616,33.5364
+V075,2021-09-09T09:25-07:00,2021-09-23T14:06-07:00,14.2,238,Container or cargo ship,10.8,Angels Gate,Los Angeles,-118.1587,33.6685
+V076,2021-09-09T11:18-07:00,2021-09-22T05:46-07:00,12.77,275,Container or cargo ship,11.2,Queens Gate,Long Beach,-118.077,33.6288
+V077,2021-09-09T12:10-07:00,2021-09-19T03:03-07:00,9.62,365,Container or cargo ship,16.0,Angels Gate,Los Angeles,-118.0235,33.6068
+V078,2021-09-09T12:34-07:00,2021-09-12T10:37-07:00,2.92,249,Tanker,14.8,other,Long Beach,-117.9395,33.3079
+V079,2021-09-09T13:23-07:00,2021-09-10T05:16-07:00,0.66,170,Container or cargo ship,10.8,Queens Gate,Long Beach,-118.1694,33.7349
+V080,2021-09-09T15:17-07:00,2021-09-18T07:56-07:00,8.69,279,Container or cargo ship,12.5,Queens Gate,Long Beach,-118.2036,33.6841
+V081,2021-09-09T15:48-07:00,2021-09-09T15:48-07:00,0.0,247,Container or cargo ship,10.1,Queens Gate,Long Beach,,
+V082,2021-09-09T17:00-07:00,2021-09-11T05:12-07:00,1.51,222,Container or cargo ship,7.6,Queens Gate,Long Beach,-117.9647,33.5229
+V083,2021-09-09T17:43-07:00,2021-09-21T05:27-07:00,11.49,209,Container or cargo ship,10.4,Angels Gate,Los Angeles,-118.1342,33.649
+V084,2021-09-09T19:20-07:00,2021-09-20T03:07-07:00,10.32,175,Container or cargo ship,8.1,Angels Gate,Los Angeles,-118.1518,33.6607
+V085,2021-09-09T19:43-07:00,2021-09-09T19:43-07:00,0.0,180,Container or cargo ship,10.2,Queens Gate,Long Beach,,
+V086,2021-09-09T20:00-07:00,2021-09-22T18:43-07:00,12.95,260,Container or cargo ship,12.6,Angels Gate,Los Angeles,-118.1961,33.7113
+V087,2021-09-09T22:00-07:00,2021-09-12T20:32-07:00,2.94,259,Container or cargo ship,12.6,Queens Gate,Long Beach,-118.4829,33.5852
+V088,2021-09-10T03:34-07:00,2021-09-10T03:34-07:00,0.0,265,Container or cargo ship,11.0,other,Long Beach,,
+V089,2021-09-10T09:18-07:00,2021-09-10T09:18-07:00,0.0,199,Container or cargo ship,8.1,Queens Gate,Long Beach,,
+V090,2021-09-10T15:20-07:00,2021-09-18T04:02-07:00,7.53,210,Container or cargo ship,10.9,Angels Gate,Los Angeles,-118.1242,33.6961
+V091,2021-09-10T20:00-07:00,2021-09-30T05:57-07:00,19.42,284,Container or cargo ship,14.0,Angels Gate,Los Angeles,-118.214,33.7013
+V092,2021-09-10T20:25-07:00,2021-09-11T00:50-07:00,0.18,,Container or cargo ship,,Angels Gate,Los Angeles,-118.3116,33.3377
+V093,2021-09-10T23:34-07:00,2021-09-18T09:03-07:00,7.4,102,Tanker,6.6,Queens Gate,Los Angeles,-118.1959,33.7267
+V094,2021-09-11T00:12-07:00,2021-10-01T00:44-07:00,20.02,183,Container or cargo ship,,Angels Gate,Los Angeles,-118.2057,33.704
+V095,2021-09-11T02:37-07:00,2021-09-11T02:37-07:00,0.0,199,Container or cargo ship,10.0,Angels Gate,Los Angeles,,
+V096,2021-09-11T04:25-07:00,2021-09-11T08:22-07:00,0.16,294,Container or cargo ship,12.6,Queens Gate,Long Beach,-118.4188,33.638
+V097,2021-09-11T07:01-07:00,2021-09-11T07:47-07:00,0.03,197,Container or cargo ship,9.8,Queens Gate,Long Beach,-118.1766,33.6595
+V098,2021-09-11T08:27-07:00,2021-09-21T16:40-07:00,10.34,293,Container or cargo ship,13.6,Queens Gate,Long Beach,-118.1375,33.6592
+V099,2021-09-11T11:14-07:00,2021-09-11T19:02-07:00,0.32,183,Tanker,13.3,Queens Gate,Long Beach,-118.4811,33.537
+V100,2021-09-11T13:31-07:00,2021-09-20T21:12-07:00,9.32,363,Container or cargo ship,13.7,Queens Gate,Long Beach,-118.2152,33.6902
+V101,2021-09-11T13:36-07:00,2021-09-15T17:03-07:00,4.14,199,Container or cargo ship,12.9,Angels Gate,Los Angeles,-118.0388,33.5101
+V102,2021-09-11T16:04-07:00,2021-09-16T22:04-07:00,5.25,,Container or cargo ship,,Queens Gate,Long Beach,-118.239,33.6022
+V103,2021-09-11T17:07-07:00,2021-09-13T03:11-07:00,1.42,183,Tanker,12.2,Angels Gate,Los Angeles,-118.6106,33.6625
+V104,2021-09-11T17:19-07:00,2021-09-11T17:19-07:00,0.0,,Tanker,,Queens Gate,Long Beach,,
+V105,2021-09-11T22:00-07:00,2021-09-13T07:34-07:00,1.4,255,Container or cargo ship,13.5,other,Los Angeles,-118.7147,33.6732
+V106,2021-09-12T03:14-07:00,2021-09-24T22:40-07:00,12.81,293,Container or cargo ship,14.0,Queens Gate,Long Beach,-118.13,33.6879
+V107,2021-09-12T04:18-07:00,2021-09-28T02:59-07:00,15.94,324,Container or cargo ship,14.0,Queens Gate,Long Beach,-118.1453,33.6694
+V108,2021-09-12T04:27-07:00,2021-09-12T05:25-07:00,0.04,323,Container or cargo ship,14.5,Queens Gate,Long Beach,-118.2238,33.6054
+V109,2021-09-12T04:44-07:00,2021-09-12T04:44-07:00,0.0,260,Container or cargo ship,10.9,Queens Gate,Long Beach,,
+V110,2021-09-12T05:08-07:00,2021-09-26T10:30-07:00,14.22,366,Container or cargo ship,14.5,other,Los Angeles,-118.0359,33.5957
+V111,2021-09-12T09:06-07:00,2021-09-12T16:37-07:00,0.31,287,Tanker,18.8,Queens Gate,Long Beach,-118.2802,33.5489
+V112,2021-09-12T16:26-07:00,2021-09-13T07:55-07:00,0.64,183,Tanker,12.2,other,Los Angeles,-118.7212,33.7045
+V113,2021-09-12T16:45-07:00,2021-09-20T11:12-07:00,7.77,336,Tanker,15.0,Queens Gate,Long Beach,-118.2174,33.5713
+V114,2021-09-12T17:53-07:00,2021-09-16T22:27-07:00,4.19,208,Container or cargo ship,11.6,Queens Gate,Long Beach,-117.96,33.4982
+V115,2021-09-12T20:01-07:00,2021-09-28T06:05-07:00,15.42,294,Container or cargo ship,13.5,Angels Gate,Los Angeles,-118.1078,33.6787
+V116,2021-09-12T22:02-07:00,2021-09-16T16:37-07:00,3.77,220,Tanker,,Queens Gate,Los Angeles,-118.155,33.7292
+V117,2021-09-13T02:21-07:00,2021-09-13T08:15-07:00,0.25,183,Tanker,12.2,Queens Gate,Long Beach,-117.9035,32.9387
+V118,2021-09-13T02:29-07:00,2021-09-22T05:59-07:00,9.15,364,Container or cargo ship,14.4,Queens Gate,Long Beach,-118.6506,33.6781
+V119,2021-09-13T03:57-07:00,2021-09-22T02:07-07:00,8.92,294,Container or cargo ship,12.3,Angels Gate,Los Angeles,-118.0603,33.5346
+V120,2021-09-13T04:18-07:00,2021-09-13T04:18-07:00,0.0,300,Container or cargo ship,12.8,Angels Gate,Los Angeles,,
+V121,2021-09-13T05:29-07:00,2021-09-13T05:29-07:00,0.0,183,Container or cargo ship,8.7,other,Long Beach,,
+V122,2021-09-13T06:27-07:00,2021-09-29T02:13-07:00,15.82,330,Container or cargo ship,14.0,Queens Gate,Long Beach,-118.1402,33.637
+V123,2021-09-13T07:13-07:00,2021-10-02T02:27-07:00,18.8,170,Container or cargo ship,7.5,Queens Gate,Los Angeles,-118.2075,33.7125
+V124,2021-09-13T07:24-07:00,2021-09-13T07:24-07:00,0.0,228,Container or cargo ship,13.5,Queens Gate,Long Beach,,
+V125,2021-09-13T10:12-07:00,2021-09-15T09:59-07:00,1.99,228,Tanker,14.4,Queens Gate,Long Beach,-117.9923,33.5534
+V126,2021-09-13T11:05-07:00,2021-09-17T06:08-07:00,3.79,294,Container or cargo ship,10.8,Angels Gate,Los Angeles,-118.4859,33.6095
+V127,2021-09-13T11:47-07:00,2021-09-15T13:07-07:00,2.06,348,Container or cargo ship,14.5,Queens Gate,Long Beach,-118.6144,33.6019
+V128,2021-09-13T12:40-07:00,2021-09-14T10:41-07:00,0.92,334,Container or cargo ship,14.2,Angels Gate,Los Angeles,-118.4044,33.5199
+V129,2021-09-13T17:57-07:00,2021-09-13T22:26-07:00,0.19,,Container or cargo ship,,Angels Gate,Los Angeles,-118.3116,33.3378
+V130,2021-09-13T21:27-07:00,2021-09-21T05:08-07:00,7.32,334,Container or cargo ship,14.0,Angels Gate,Los Angeles,-118.3458,33.5886
+V131,2021-09-13T22:17-07:00,2021-09-16T22:20-07:00,3.0,251,Tanker,15.0,Queens Gate,Long Beach,-118.143,33.1234
+V132,2021-09-14T01:18-07:00,2021-09-28T04:35-07:00,14.14,243,Container or cargo ship,9.1,Angels Gate,Los Angeles,-118.2011,33.6828
+V133,2021-09-14T04:05-07:00,2021-10-04T04:05-07:00,20.0,264,Container or cargo ship,12.8,Angels Gate,Los Angeles,-118.1594,33.7056
+V134,2021-09-14T05:20-07:00,2021-09-14T05:20-07:00,0.0,210,Container or cargo ship,9.8,Queens Gate,Long Beach,,
+V135,2021-09-14T06:34-07:00,2021-09-18T11:53-07:00,4.22,250,Tanker,14.2,Queens Gate,Long Beach,-118.0722,33.5194
+V136,2021-09-14T07:24-07:00,2021-09-14T13:56-07:00,0.27,227,Tanker,13.6,Angels Gate,Los Angeles,-118.0228,32.8318
+V137,2021-09-14T08:02-07:00,2021-09-24T09:38-07:00,10.07,260,Container or cargo ship,12.6,Angels Gate,Los Angeles,-118.4457,33.5897
+V138,2021-09-14T08:21-07:00,2021-09-16T06:38-07:00,1.93,,Tanker,,other,Long Beach,-118.8622,33.7475
+V139,2021-09-14T16:46-07:00,2021-09-20T06:45-07:00,5.58,229,Tanker,14.3,Queens Gate,Long Beach,-117.9931,33.4954
+V140,2021-09-14T18:18-07:00,2021-09-15T12:10-07:00,0.74,189,Container or cargo ship,12.8,Angels Gate,Los Angeles,-118.3426,33.5159
+V141,2021-09-14T19:32-07:00,2021-09-17T11:15-07:00,2.65,222,Container or cargo ship,9.2,Queens Gate,Los Angeles,-118.2735,33.4685
+V142,2021-09-14T20:41-07:00,2021-09-23T13:02-07:00,8.68,348,Container or cargo ship,14.5,Angels Gate,Los Angeles,-118.6424,33.6176
+V143,2021-09-14T21:29-07:00,2021-09-14T23:04-07:00,0.07,199,Container or cargo ship,9.4,Queens Gate,Long Beach,-118.3005,33.5964
+V144,2021-09-15T09:11-07:00,2021-09-17T05:11-07:00,1.83,182,Tanker,12.2,Queens Gate,Long Beach,-118.1415,33.7357
+V145,2021-09-15T11:00-07:00,2021-09-28T06:59-07:00,12.83,230,Container or cargo ship,12.0,Queens Gate,Los Angeles,-118.6164,33.6466
+V146,2021-09-15T12:51-07:00,2021-09-15T12:51-07:00,0.0,183,Tanker,12.2,Queens Gate,Long Beach,,
+V147,2021-09-15T13:23-07:00,2021-09-26T04:20-07:00,10.62,335,Container or cargo ship,13.3,Angels Gate,Los Angeles,-118.3302,33.5982
+V148,2021-09-15T14:55-07:00,2021-09-17T17:09-07:00,2.09,287,Tanker,18.8,Queens Gate,Long Beach,-118.3658,33.5512
+V149,2021-09-15T16:10-07:00,2021-09-15T19:51-07:00,0.15,184,Tanker,11.3,Angels Gate,Los Angeles,-118.0745,33.5239
+V150,2021-09-15T17:29-07:00,2021-09-30T03:22-07:00,14.41,366,Container or cargo ship,15.5,Queens Gate,Los Angeles,-118.0654,33.6392
+V151,2021-09-15T19:00-07:00,2021-09-15T23:43-07:00,0.2,,Container or cargo ship,,Angels Gate,Los Angeles,-118.3116,33.3378

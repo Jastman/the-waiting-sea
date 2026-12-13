@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The Waiting Sea · San Pedro Bay field report</title>
+  <style>
+    *{box-sizing:border-box}body{background:#0c1e28;color:#f6f0e6;margin:0;font:17px/1.65 system-ui}
+    header{background:linear-gradient(90deg,#07171fe6,transparent),linear-gradient(transparent 60%,#0c1e28),url(./harbor.webp) center/cover;padding:8vh 7vw;min-height:66vh}
+    h1,h2,strong{font:normal clamp(2rem,5vw,4rem)/1.02 Georgia,serif;letter-spacing:-.04em}
+    h1{font-size:clamp(4rem,10vw,9rem);margin:9vh 0 4vh}h2{margin:.38em 0}
+    a,small{color:#ffc28c}small{font:12px monospace;text-transform:uppercase;letter-spacing:.12em}
+    main{max-width:850px;padding:0 6vw 6vh;margin:auto}section{padding:42px 0;border-top:1px solid #ffffff38}
+    .start{background:#fff8ee;color:#0c1e28;padding:12px 21px;display:inline-block;border-radius:32px;text-decoration:none}
+    .plot{display:flex;align-items:end;gap:3%;height:180px;margin:32px 0}
+    .plot div{background:#e39961;color:#101f29;text-align:center;width:22%;padding-top:8px;border-radius:6px 6px 0 0;font-size:13px}
+    strong{display:block;font-size:34px}footer{font-size:14px;color:#bbcecf}a:hover{text-decoration:underline}
+  </style>
+</head>
+<body>
+  <header>
+    <small>Soundings / Field report 01 · San Pedro Bay</small>
+    <h1>The Waiting<br><em>Sea</em></h1>
+    <a class="start" href="./">Explore the harbor ↗</a>
+  </header>
+  <main>
+    <section>
+      <small>18–21 October 2021 · Los Angeles and Long Beach</small>
+      <h2>Nine more ships waiting in three days</h2>
+      <p>On October 21, 79 container ships waited off the two ports while 29 were at berth. Three days earlier, 70 were waiting. The queue grew by 13%, but these daily counts cannot tell us which vessels waited longest.</p>
+      <div class="plot" aria-label="Daily waiting container ships, October 2021">
+        <div style="height:70%"><strong>70</strong>Oct 18</div>
+        <div style="height:68%"><strong>68</strong>Oct 19</div>
+        <div style="height:71%"><strong>71</strong>Oct 20</div>
+        <div style="height:79%"><strong>79</strong>Oct 21</div>
+      </div>
+      <p>Source: Marine Exchange figures reported by <a href="https://www.porttechnology.org/news/shipping/southern-california-more-records-broken-as-vessels-at-anchor-reaches-triple-figures/">Port Technology</a>, <a href="https://www.westernoverseas.com/port-congestion-update-10-22-21/">Western Overseas</a> and <a href="https://www.seatrade-maritime.com/ports-logistics/record-79-containerships-queued-at-la-long-beach-ports">Seatrade Maritime</a>.</p>
+    </section>
+    <section>
+      <small>Explore / 2D and 3D</small>
+      <h2>From ship traffic to a single deck</h2>
+      <p>The January 1, 2024 archive contains 53,643 AIS observations across 149 vessel identifiers. These later positions are not a reconstruction of the 2021 queue. Switch to 2D, select OOCL POLAND and return to 3D. Replay its recorded departure from 01:05:29 to 01:36:58 UTC from the bridge or overhead.</p>
+      <p>Voyage lab compares hourly traffic in a moving 600 m radius. Slow movement can reflect maneuvering or berthing as well as waiting. It is not a measure of congestion on its own.</p>
+    </section>
+    <section>
+      <small>Port operations / Simulation</small>
+      <h2>Follow a container ashore</h2>
+      <p>Choose Port operations, then jump to Lift. Three cranes move containers from a Blender-built carrier to waiting trucks. Change cameras without changing the simulation clock. WebGPU calculates a wind-driven sea; the port, equipment and crew movements are simulated, not a live feed.</p>
+    </section>
+    <section>
+      <small>Voyage lab / Depth and uncertainty</small>
+      <h2>What lies beneath the keel?</h2>
+      <p>Compare draft and predicted tide against a depth grid. The default depths are scenarios. Two dated surveys on a shared vertical datum are needed to assess measured seabed change. Cesium World Bathymetry gives regional context only.</p>
+      <p>Water levels use harmonics from <a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=9410660">NOAA Los Angeles station 9410660</a>. They are not observed tides. The point calculation excludes vessel motion, squat and safety margins. Not for navigation.</p>
+      <a class="start" href="./">Launch The Waiting Sea ↗</a>
+    </section>
+    <footer>Open Data &amp; sources in the experience for dataset credits, limitations and optional Cesium ion settings. The offline chart and Blender backdrop work without a token.</footer>
+  </main>
+</body>
+</html>

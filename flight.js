@@ -1,0 +1,319 @@
+import * as T from 'three/webgpu'
+import { int, mrt, output, pass, uniform, vec3, vec4, velocity } from 'three/tsl'
+import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { SkyMesh } from 'three/addons/objects/SkyMesh.js'
+import { createOcean } from './ocean.js'
+import { createTerminal } from './terminal.js'
+import { addBackdrop } from './terrain.js'
+import SunCalc from 'suncalc'
+import { cloudLayer, rainField } from './clouds.js'
+
+const $ = selector=>document.querySelector(selector)
+
+export async function createFlight(canvas,onSelect,locate,notify) {
+  const renderer = new T.WebGPURenderer({canvas,antialias:true})
+  await renderer.init()
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(40,1,.4,30000)
+  const [{scene:port},{scene:kit},normal,fleet] = await Promise.all([
+    new GLTFLoader().loadAsync('./port.glb'),
+    new GLTFLoader().loadAsync('./terminal.glb'),
+    new T.TextureLoader().loadAsync('./swell.png'),
+    fetch('./fleet.json').then(r=>{
+      if (!r.ok) throw new Error('Cannot load the ship directory')
+      return r.json()
+    }),
+  ])
+  const plane = port.getObjectByName('Water')
+  const ocean = createOcean(renderer,scene,camera,plane.geometry,normal)
+  plane.removeFromParent()
+  const template = port.children.find(o=>o.name.startsWith('Container_carrier'))
+  const hulls = ['#14212c','#347b91','#203951','#802f26','#384456','#285360','#34383c']
+  const picker = $('#shipPicker')
+  const carriers = fleet.map((v,i)=>{
+    picker.add(new Option(v.name,String(i)))
+    const ship = template.clone()
+    // Metres in the local tangent plane, relative to the first AIS antenna fix.
+    ship.position.set((v.lon-fleet[0].lon)*92650,0,(fleet[0].lat-v.lat)*110920)
+    ship.rotation.y = T.MathUtils.degToRad(90-v.heading)
+    ship.scale.set(v.length/295,v.beam/42,v.beam/42)
+    ship.traverse(mesh=>{
+      mesh.userData.index = i
+      if (mesh.material?.name==='14212c') {
+        mesh.material = mesh.material.clone()
+        mesh.material.color.set(hulls[i])
+      }
+    })
+    port.add(ship)
+    return ship
+  })
+  template.removeFromParent()
+  const terminal = createTerminal(kit,template)
+  scene.add(terminal.root)
+  $('#fleetPanel').hidden = false
+  $('#fleetPanel details').open = innerWidth>760
+  port.traverse(mesh=>{
+    if (!mesh.isMesh) return
+    mesh.material.emissive.setScalar(0)
+    mesh.material.roughness = .65
+    mesh.receiveShadow = mesh.castShadow = true
+  })
+  const sky = new SkyMesh()
+  sky.scale.setScalar(22000)
+  sky.turbidity.value = 4
+  sky.rayleigh.value = 2.5
+  sky.material.fog = false
+  const skyExposure = uniform(new T.Vector3())
+  sky.material.colorNode = sky.material.colorNode.mul(vec4(skyExposure,1))
+  const clouds = await cloudLayer(sky)
+  const rain = rainField(scene)
+  const wind = new T.Vector3()
+  let rainfall = 0
+  const sun = new T.DirectionalLight()
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048,2048)
+  sun.shadow.autoUpdate = false
+  Object.assign(sun.shadow.camera,{left:-210,right:210,top:210,bottom:-210,near:2,far:1300})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.normalBias = .22
+  sun.shadow.bias = -.00014
+  const ambient = new T.HemisphereLight(0xe1eeff,0x566476)
+  scene.fog = new T.FogExp2(0xffceaa,.00037)
+  scene.add(port,ocean.mesh,sky,sun,sun.target,ambient)
+  addBackdrop(scene,port,fleet[0]).catch(()=>notify(new Error('Cesium terrain unavailable. Using the Blender backdrop.')))
+  function setWeather({cover,bearing,wind:speed,rain,visibility},instant) {
+    const {azimuth,altitude} = SunCalc.getPosition(instant,33.675,-118.21)
+    const zone = {timeZone:'America/Los_Angeles'}
+    $('#localTime').textContent = instant.toLocaleTimeString('en-US',{...zone,hourCycle:'h23',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
+    $('#solarDate').textContent = instant.toLocaleDateString('en-US',{...zone,month:'short',day:'numeric',year:'numeric'})
+    // East is +X and north is -Z. SunCalc measures azimuth westward from south.
+    const dir = new T.Vector3(-Math.sin(azimuth)*Math.cos(altitude),Math.sin(altitude),Math.cos(azimuth)*Math.cos(altitude))
+    const high = T.MathUtils.clamp(dir.y*2.4,0,1)
+    skyExposure.value.set(.21,.105,.065).lerp(new T.Vector3(.22,.26,.32),high)
+    sun.position.copy(dir).multiplyScalar(600).add(sun.target.position)
+    sun.shadow.needsUpdate = true
+    sun.color.set(0xff9e54).lerp(new T.Color(0xfff4e3),high)
+    const daylight = T.MathUtils.smoothstep(dir.y,-.11,.045)
+    const overcast = cover/100
+    const wet = Math.min(1,rain/2)
+    const angle = bearing*Math.PI/180
+    wind.set(-Math.sin(angle)*speed,0,Math.cos(angle)*speed)
+    rainfall = rain
+    clouds.cover.value = overcast
+    clouds.tint.value.copy(sun.color).multiplyScalar((1.65-.65*wet)*daylight)
+    clouds.fill.value.setRGB(.11,.135,.18).multiplyScalar(.04+.96*daylight)
+    skyExposure.value.multiplyScalar((.045+.955*daylight)*(1-.6*overcast))
+    sky.turbidity.value = 2+overcast*6
+    sun.intensity = (2.2+high*2)*daylight*(1-.91*overcast**2)
+    ambient.intensity = .09+daylight*(.83+high*.4)
+    scene.fog.color.set(0xffbb88).lerp(new T.Color(0xbad9ec),high)
+    scene.fog.color.lerp(new T.Color(0x82929e),overcast*.8).multiplyScalar(.05+.95*daylight)
+    scene.fog.density = 1.98/Math.max(200,visibility)
+    clouds.haze.value.copy(scene.fog.color)
+    port.traverse(mesh=>{ if (mesh.isMesh) mesh.material.roughness = .65-.4*wet })
+    sky.sunPosition.value.copy(dir)
+    ocean.weather(wind,dir,sun.color,daylight,overcast,wet)
+  }
+
+  const controls = new OrbitControls(camera,canvas)
+  controls.enableDamping = true
+  controls.dampingFactor = .12
+  controls.minDistance = 6
+  controls.maxDistance = 1600
+  controls.maxPolarAngle = Math.PI*.61
+  const keys = new Set()
+  let active = 0
+  function focusTerminal() {
+    keys.clear()
+    terminal.focus(camera,controls)
+    const direction = sun.position.clone().sub(sun.target.position)
+    sun.target.position.copy(controls.target)
+    sun.position.copy(sun.target.position).add(direction)
+    sun.shadow.needsUpdate = true
+    canvas.focus()
+  }
+  function switchTerminal(enabled) {
+    terminal.root.visible = enabled
+    for (const ship of carriers) ship.visible = !enabled
+    $('#fleetPanel').hidden = enabled
+    $('#terminalPanel').hidden = !enabled
+    $('#sunView').hidden = enabled
+    resize()
+    if (enabled) {
+      terminal.update(0)
+      focusTerminal()
+    } else jump(active)
+  }
+  $('#enterTerminal').onclick = ()=>switchTerminal(true)
+  $('#leaveTerminal').onclick = ()=>switchTerminal(false)
+  $('#terminalView').onchange = focusTerminal
+  const reset = ()=>{
+    if (terminal.root.visible) return focusTerminal()
+    keys.clear()
+    const ship = carriers[active]
+    const distance = fleet[active].length*Math.max(1.32,(innerWidth>760?2.12:1.7)/camera.aspect)
+    controls.target.copy(ship.position)
+    controls.target.y = 21*ship.scale.y
+    camera.position.set(.38,.14,.92).applyQuaternion(ship.quaternion)
+      .multiplyScalar(distance).add(controls.target)
+    controls.maxDistance = Math.max(1600,distance*1.25)
+    const direction = sun.position.clone().sub(sun.target.position)
+    sun.target.position.copy(ship.position)
+    sun.position.copy(ship.position).add(direction)
+    sun.shadow.needsUpdate = true
+    controls.update()
+    previous = 0
+  }
+  function jump(i) {
+    active = (i+fleet.length)%fleet.length
+    onSelect(active)
+    picker.selectedIndex = active
+    const ship = fleet[active]
+    $('#replayShip').hidden = ship.id!==107
+    const {length,beam,draft,speed,peak,reports,lat,lon,heading} = ship
+    const activity = peak===0 ? 'All reports showed zero speed.' : `Peak reported speed: ${peak} kn.`
+    $('#shipDescription').textContent = `Cargo ship with ${reports} AIS reports in the bay on January 1. ${activity}`
+    $('#dimensions').replaceChildren()
+    for (const [label,value] of Object.entries({length,beam,draft})) {
+      const group = document.createElement('div')
+      const term = document.createElement('dt')
+      const amount = document.createElement('dd')
+      term.textContent = label
+      amount.textContent = `${value} m`
+      group.append(term,amount)
+      $('#dimensions').append(group)
+    }
+    const time = new Date(ship.time*1000).toISOString().slice(11,19)
+    $('#shipFix').textContent = `${time} UTC · ${speed} kn · ${heading}°\n${lat}° N · ${-lon}° W`
+    reset()
+    canvas.focus()
+  }
+  picker.onchange = ()=>jump(picker.selectedIndex)
+  $('#nextShip').onclick = ()=>jump(active+1)
+  $('#prevShip').onclick = ()=>jump(active-1)
+  $('#locateShip').onclick = locate
+  const raycaster = new T.Raycaster()
+  const press = new T.Vector2()
+  canvas.addEventListener('pointerdown',e=>press.set(e.clientX,e.clientY))
+  canvas.addEventListener('click',e=>{
+    if (terminal.root.visible) return
+    if (press.distanceTo(new T.Vector2(e.clientX,e.clientY))>5) return
+    raycaster.setFromCamera(new T.Vector2(e.clientX/canvas.clientWidth*2-1,1-e.clientY/canvas.clientHeight*2),camera)
+    const hit = raycaster.intersectObjects(carriers)[0]
+    if (hit) {
+      jump(hit.object.userData.index)
+      $('#fleetPanel details').open = true
+    }
+  })
+  $('#resetFlight').onclick = ()=>{
+    reset()
+    canvas.focus()
+  }
+  $('#sunView').onclick = ()=>{
+    const direction = sun.position.clone().sub(sun.target.position).setY(0).normalize()
+    // Look down the sun path from beside the ship, not through its deck.
+    const length = fleet[active].length
+    const side = new T.Vector3().crossVectors(direction,camera.up)
+    controls.target.copy(carriers[active].position).addScaledVector(side,.24*length).setY(12)
+    camera.position.copy(controls.target).addScaledVector(direction,-length*1.18)
+    camera.position.y = 34
+    controls.update()
+    canvas.focus()
+  }
+  window.addEventListener('keydown',e=>{
+    if (document.body.dataset.mode!=='flight' || document.querySelector('dialog[open]')) return
+    if (!e.ctrlKey && !e.metaKey && ['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft'].includes(e.code)) {
+      e.preventDefault()
+      keys.add(e.code)
+    }
+  })
+  window.addEventListener('keyup',e=>keys.delete(e.code))
+  window.addEventListener('blur',()=>keys.clear())
+  canvas.addEventListener('pointerdown',()=>canvas.focus())
+  const forward = new T.Vector3(), delta = new T.Vector3()
+  function move(dt) {
+    camera.getWorldDirection(forward)
+    forward.y = 0
+    forward.normalize()
+    delta.crossVectors(forward,camera.up).multiplyScalar(keys.has('KeyD')-keys.has('KeyA'))
+    delta.addScaledVector(forward,keys.has('KeyW')-keys.has('KeyS'))
+    delta.y = keys.has('KeyE')-keys.has('KeyQ')
+    delta.normalize().multiplyScalar(dt*(keys.has('ShiftLeft')?170:60))
+    controls.target.add(delta)
+    camera.position.add(delta)
+    controls.update()
+    const ashore = terminal.root.visible && Math.abs(camera.position.x)<300 &&
+      camera.position.z<=0 && camera.position.z>=-290
+    camera.position.y = Math.max(ashore?4.65:2.5,camera.position.y)
+    controls.target.y = Math.max(1,controls.target.y)
+  }
+  const post = new T.PostProcessing(renderer)
+  const beauty = pass(scene,camera)
+  beauty.setMRT(mrt({output,velocity}))
+  const shutter = uniform(0)
+  const motion = beauty.getTextureNode('velocity').xy.mul(shutter).clamp(-.035,.035)
+  post.outputNode = motionBlur(beauty.getTextureNode('output'),motion,int(8))
+  const blur = $('#blur')
+  blur.checked = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  let resolution = 1
+  function resize() {
+    if (!canvas.clientHeight) return
+    camera.aspect = canvas.clientWidth/canvas.clientHeight
+    // Keep the bow visible beside the open ship card on smaller desktops.
+    if (innerWidth>760 && !terminal.root.visible && $('#fleetPanel details').open) {
+      camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,125,0,canvas.clientWidth,canvas.clientHeight)
+    } else camera.clearViewOffset()
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.25)*resolution)
+    renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
+  }
+  new ResizeObserver(resize).observe(canvas)
+  $('#fleetPanel details').ontoggle = resize
+  let previous = 0, slowFrames = 0
+  function frame(now) {
+    if (document.querySelector('dialog[open]')) {
+      keys.clear()
+      return
+    }
+    const weatherDt = previous ? Math.min(2,(now-previous)/1000) : 0
+    const dt = Math.min(.1,weatherDt)
+    slowFrames = dt>.06 ? slowFrames+1 : 0
+    if (slowFrames===5 && resolution>.8) {
+      resolution = .8
+      slowFrames = 0
+      resize()
+    }
+    previous = now
+    move(dt)
+    if (terminal.root.visible) {
+      terminal.update(weatherDt)
+      sun.shadow.needsUpdate = true
+    }
+    clouds.offset.value.addScaledVector(wind,weatherDt)
+    rain(camera.position,wind,rainfall,weatherDt)
+    ocean.update(camera.position,weatherDt)
+    shutter.value = dt && blur.checked ? Math.min(.42,.006/dt) : 0
+    post.render()
+  }
+  return {
+    setWeather,
+    start(index,terminalMode) {
+      $('#flightStatus').textContent = 'Drag to orbit · Right-drag to pan · Pinch or scroll to zoom · WASD to move · Q / E down / up'
+      active = index
+      resize()
+      switchTerminal(terminalMode)
+      canvas.focus()
+      previous = 0
+      renderer.setAnimationLoop(frame)
+    },
+    stop() {
+      renderer.setAnimationLoop(null)
+      keys.clear()
+    },
+  }
+}

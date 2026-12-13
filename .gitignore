@@ -1,0 +1,9 @@
+node_modules/
+.venv/
+dist/
+*.blend1
+*.log
+preview.*
+__pycache__/
+.netlify/
+.env*

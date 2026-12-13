@@ -1,5 +1,17 @@
 # The Waiting Sea
 
+Explore San Pedro Bay through historical ship traffic, a CesiumJS voyage
+replay and a working container terminal rendered with Three.js and WebGPU.
+
+**Watch the 40-second trailer with sound**
+
+https://github.com/user-attachments/assets/e5fe5040-d630-42ee-91fd-79f9cc43ad45
+
+[Download the MP4](https://github.com/Jastman/the-waiting-sea/raw/refs/heads/main/public/The-Waiting-Sea.mp4) · [Cesium ion setup](ION-SETUP.txt)
+
+## Run locally
+
+From source, run `npm ci && npm run build` with Node 22.12+ first.
 The prebuilt site runs without API keys. From this directory run
 `python -m http.server 8000 --bind 127.0.0.1 --directory dist`
 and open http://127.0.0.1:8000. Serve `dist` over HTTP, not via `file://`.
@@ -8,9 +20,8 @@ instead of `dist`. `report.html` is the accompanying public field report.
 
 ## GitHub Pages
 
-Create an empty public GitHub repository. Under Settings → Pages select
-GitHub Actions. Push this source directory, including `.github/workflows/pages.yml`,
-to `main`. The workflow builds and deploys `dist` with relative URLs for
+Under Settings → Pages select GitHub Actions, then run **Publish Soundings**
+under Actions. The workflow builds and deploys `dist` with relative URLs for
 project Pages. The site is served at the URL in the Pages deployment; the
 field report is at `report.html` under that URL. No token is needed to build.
 

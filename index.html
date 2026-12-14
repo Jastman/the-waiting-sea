@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#101c24">
   <title>The Waiting Sea — San Pedro Bay</title>
   <link rel="preload" as="image" href="./harbor.webp">
-  <script type="module" crossorigin src="./assets/index-Ba7qS6bD.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-5lFrUVL3.css">
+  <script type="module" crossorigin src="./assets/index-FJBuqxkg.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D5XHWAqm.css">
 </head>
 <body data-mode="harbor">
-  <div id="harbor"><canvas id="water"></canvas></div>
+  <div id="harbor"></div>
   <canvas id="port" tabindex="0" aria-label="Interactive harbor. Drag to orbit, wheel to zoom, WASD to travel, Q and E for altitude."></canvas>
   <div id="map" hidden></div>
   <div id="shade"></div>
@@ -32,10 +32,11 @@
     </div>
   </header>
   <main>
+    <div id="terrainCredits" hidden>Cesium World Terrain</div>
     <div id="pilot">
-      <div id="terrainCredits" hidden>Cesium World Terrain</div>
       <section id="fleetPanel" aria-label="Ship directory" hidden>
         <button id="enterTerminal">Port operations <span>Explore →</span></button>
+        <label><input id="neighbors" type="checkbox"> Show nearby AIS ships</label>
         <div class="fleetRow">
           <button id="prevShip" aria-label="Previous ship">‹</button>
           <select id="shipPicker" aria-label="Jump to ship"></select>
@@ -56,7 +57,13 @@
         <button id="leaveTerminal">← AIS fleet</button>
         <button id="toLab">Open voyage lab ↗</button>
         <small>Terminal simulation</small>
+        <small>Crane 02 · Transfer phase</small>
         <output id="taskPhase"></output>
+        <div class="hoists">
+          <span>01 <output id="hoist0"></output></span>
+          <span>02 <output id="hoist1"></output></span>
+          <span>03 <output id="hoist2"></output></span>
+        </div>
         <select id="terminalView" aria-label="Go to terminal area">
           <option value="overview">Terminal overview</option>
           <option value="arrival">Vessel approach</option>
@@ -103,6 +110,7 @@
       <div class="eyebrow"><b></b>San Pedro Bay, CA</div>
       <h1>The Waiting<br><em>Sea</em></h1>
       <p>The 2021 container ship backlog at the<br class="wide"> ports of Los Angeles and Long Beach.</p>
+      <small>Drag to orbit · Pinch or scroll to zoom</small>
     </section>
     <button id="inspect" aria-label="Inspect the 3D vessel"><span>Explore vessel <i data-lucide="box"></i></span><b></b></button>
     <section id="stats" aria-label="Selected dataset totals">
@@ -248,7 +256,7 @@
     <h3>Reading the scene</h3>
     <p>Explore 3D calculates solar direction at 33.675° N, 118.21° W. Current weather uses Open-Meteo model conditions, refreshed every 15 minutes, and locks the sun to the report time. Historical uses hourly reanalysis for the Harbor date and sun slider. Precipitation is in mm per reported interval (current: 15 minutes; historical: one hour). Historical visibility is estimated from rain. Wind and cloud cover drive the rendered sky.</p>
     <p>Sound: <a href="https://freesound.org/s/157881/">Venice Beach ocean waves by stomachache</a>, CC0, via <a href="https://github.com/fspecii/focus-ambient-sounds">Focus Ambient Sounds</a>. Recorded nearby, not at the port. Transcoded with fades.</p>
-    <p>Explore uses seven cargo ships’ first AIS reports from 00:00–00:05 UTC on January 1, 2024. Each uses the same Blender hull scaled to its reported length and beam. Paint, cargo and terminal geometry are design choices. Weather and lighting are separate from ship dates. Port report dots summarize counts, not ship positions. Shoreline: <a href="https://www.soest.hawaii.edu/pwessel/gshhg/">GSHHG</a> via Basemap. With ion connected, Google Maps Satellite imagery in 2D is independent of the AIS date. Cesium World Terrain supplies only the inland 3D backdrop. Not for navigation.</p>
+    <p>Explore uses seven cargo ships’ first AIS reports from 00:00–00:05 UTC on January 1, 2024. Each uses the same Blender hull scaled to its reported length and beam. Paint, cargo and terminal geometry are design choices. Weather and lighting are separate from ship dates. Port report dots summarize counts, not ship positions. Shoreline: NOAA electronic navigational chart land areas at 1:12,000 in the harbor and <a href="https://www.soest.hawaii.edu/pwessel/gshhg/">GSHHG</a> regionally. Icons mark AIS antenna fixes, not exact hull outlines. The chart and optional Google Maps Satellite imagery are independent of the AIS date. Cesium World Terrain supplies only the inland 3D backdrop. Not for navigation.</p>
     <h3>October 2021 · Hourly AIS</h3>
     <p><a href="https://github.com/adwaithpajith/Port-Congestion-Forecasting/tree/b6a368ba0478001a46f583371e486b408979ba9b">Adwaith Pajith’s Marine Cadastre analysis</a>: 96 Pacific hours. Vessels are distinct cargo and tanker identifiers in the outlined study area during each hour. This is not an official anchorage or a count of waiting container ships. Fixes cover the wider study box, not just the outlined area. These are hourly aggregates, not individual tracks.</p>
     <h3>September 2021 · Ship visits</h3>

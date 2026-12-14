@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Port of Long Beach · San Pedro Bay field report</title>
-  <link rel="icon" href="./soundings.svg">
+  <title>Port of LA · San Pedro Bay field report</title>
+  <link rel="icon" href="./port.svg">
   <style>
     *{box-sizing:border-box}body{background:#0c1e28;color:#f6f0e6;margin:0;font:17px/1.65 system-ui}
     header{background:linear-gradient(90deg,#07171fe6,transparent),linear-gradient(transparent 60%,#0c1e28),url(./harbor.webp) center/cover;padding:8vh 7vw;min-height:66vh}
@@ -20,29 +20,23 @@
 </head>
 <body>
   <header>
-    <small>Soundings / Field report 01 · San Pedro Bay</small>
-    <h1>Port of<br><em>Long Beach</em></h1>
+    <small>Port simulation · San Pedro Bay</small>
+    <h1>Port of<br><em>Los Angeles</em></h1>
     <a class="start" href="./">Explore the harbor ↗</a>
   </header>
   <main>
     <section id="trailer">
-      <small>Soundings / A working port · 40 seconds · 30 fps · Stereo</small>
-      <video controls playsinline preload="none" poster="./pier-t.webp" style="width:100%;aspect-ratio:16/9;background:black;margin-top:16px" aria-label="Port of Long Beach trailer">
-        <source src="./The-Waiting-Sea.mp4?cut=long-beach" type="video/mp4">
+      <small>Port of LA / A working port · 40 seconds · 30 fps · Stereo</small>
+      <video controls playsinline preload="none" poster="./pier-t.webp" style="width:100%;aspect-ratio:16/9;background:black;margin-top:16px" aria-label="Port of LA trailer">
+        <source src="./The-Waiting-Sea.mp4?cut=la" type="video/mp4">
       </video>
-      <a href="./The-Waiting-Sea.mp4?cut=long-beach" download="Port-of-Long-Beach.mp4">Download the trailer (MP4)</a>
+      <a href="./The-Waiting-Sea.mp4?cut=la" download="Port-of-LA.mp4">Download the trailer (MP4)</a>
     </section>
     <section>
-      <small>18–21 October 2021 · Los Angeles and Long Beach</small>
-      <h2>Nine more ships waiting in three days</h2>
-      <p>On October 21, 79 container ships waited off the two ports while 29 were at berth. Three days earlier, 70 were waiting. The queue grew by 13%, but these daily counts cannot tell us which vessels waited longest.</p>
-      <div class="plot" aria-label="Daily waiting container ships, October 2021">
-        <div style="height:70%"><strong>70</strong>Oct 18</div>
-        <div style="height:68%"><strong>68</strong>Oct 19</div>
-        <div style="height:71%"><strong>71</strong>Oct 20</div>
-        <div style="height:79%"><strong>79</strong>Oct 21</div>
-      </div>
-      <p>Source: Marine Exchange figures reported by <a href="https://www.porttechnology.org/news/shipping/southern-california-more-records-broken-as-vessels-at-anchor-reaches-triple-figures/">Port Technology</a>, <a href="https://www.westernoverseas.com/port-congestion-update-10-22-21/">Western Overseas</a> and <a href="https://www.seatrade-maritime.com/ports-logistics/record-79-containerships-queued-at-la-long-beach-ports">Seatrade Maritime</a>.</p>
+      <small>1 January 2024 · Angels Gate</small>
+      <h2>Twenty minutes outbound</h2>
+      <p>At 01:15:58 UTC, EVER LOVELY was making just 0.2 knots. By 01:26:20 the 335-metre ship was moving at 7.5 knots. Ten minutes later it was heading south toward Angels Gate, where this recording ends.</p>
+      <p>In the same <a href="https://github.com/sadiqali1212/Los-Angles-and-LongBeach-PortCongestion-Analysis">AIS archive</a>, TARBET SPIRIT reported being at anchor from its first transmission to its last. Use At anchor to watch the tanker swing. Only reports up to five minutes apart are joined; longer gaps are separate windows.</p>
     </section>
     <section>
       <small>Explore / 2D and 3D</small>
@@ -56,14 +50,14 @@
       <p>In Port operations, choose Pier T · West Basin to see how the quay connects to Terminal Island in Long Beach. The 3D shoreline and bridge crossings use NOAA chart polygons. The yard layout and operating schedule are modeled, not a live feed.</p>
       <p>Choose Ship · Bridge wing to watch the approach. Jump to Lift, then select Crane 02 · Operator cab to ride with the trolley. Follow a driver through the yard with Yard tractor · Driver. Changing cameras leaves the port clock running.</p>
       <p>Tap a worker in Explore 3D or open Crew &amp; port workforce. Follow a container from a crane operator to a driver, a tally clerk and a yard gantry. Select a supervisor to explore the chain of command. The personnel, assignments and cutaway rooms are simulated, not records of real employees or ship interiors.</p>
-      <p>Run the full bay simulation to ride a ship through the gates or fly to a charted berth. The offshore queue uses 55 visits spanning noon on September 15, 2021. Waiting positions summarize visits; they are not simultaneous fixes. Ship movements and cargo cycles follow a simulated schedule.</p>
+      <p>Run the full bay simulation to ride a ship through the gates or fly to a charted berth. The offshore queue uses 55 visits spanning noon on September 15, 2021. Choose Replay the 55 harbor entries to follow that group: 26 were still waiting at noon on September 20 and the last entered on October 4. This excludes later arrivals. Positions are median stops, not simultaneous fixes. Ship movements and cargo cycles follow a simulated schedule.</p>
     </section>
     <section>
       <small>Voyage lab / Depth and uncertainty</small>
       <h2>What lies beneath the keel?</h2>
       <p>Compare draft and predicted tide against a depth grid. The default depths are scenarios. Two dated surveys on a shared vertical datum are needed to assess measured seabed change. Cesium World Bathymetry gives regional context only.</p>
       <p>Water levels use harmonics from <a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=9410660">NOAA Los Angeles station 9410660</a>. They are not observed tides. The point calculation excludes vessel motion, squat and safety margins. Not for navigation.</p>
-      <a class="start" href="./">Launch Port of Long Beach ↗</a>
+      <a class="start" href="./">Launch Port of LA ↗</a>
     </section>
     <footer>Open Data &amp; sources for dataset credits and limitations. The offline chart and Blender backdrop work independently of Cesium ion.</footer>
   </main>

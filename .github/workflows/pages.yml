@@ -1,4 +1,4 @@
-name: Publish Soundings
+name: Publish Port of LA
 on:
   push:
     branches: [main]
@@ -63,6 +63,19 @@ jobs:
             await page.click('#explore')
             await page.waitForSelector('#terrainCredits:not([hidden])',{state:'attached'})
             await page.waitForSelector('#port.ready')
+            const cloud = await page.evaluate(async()=>{
+              const {assetId} = await (await fetch('./ion-config.json')).json()
+              return Number.isSafeInteger(assetId) && assetId>0
+            })
+            console.log(cloud?'Custom AIS asset configured':'Bundled AIS playback; no custom ion AIS asset configured')
+            if (cloud) {
+              await page.click('#chart')
+              await page.waitForSelector('#mapShip')
+              await page.selectOption('#archive','fixes')
+              await page.click('#tilt')
+              await page.click('#ion')
+              await page.waitForSelector('#ion[data-loaded=true][aria-pressed=true]')
+            }
           } finally {
             await browser.close()
           }

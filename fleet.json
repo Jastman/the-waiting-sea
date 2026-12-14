@@ -10,6 +10,7 @@
     "length": 399.0,
     "beam": 54.0,
     "draft": 13.9,
+    "tanker": false,
     "reports": 476,
     "peak": 0.0
   },
@@ -24,6 +25,7 @@
     "length": 367.0,
     "beam": 43.0,
     "draft": 14.2,
+    "tanker": false,
     "reports": 456,
     "peak": 0.0
   },
@@ -38,6 +40,7 @@
     "length": 366.0,
     "beam": 51.0,
     "draft": 13.6,
+    "tanker": false,
     "reports": 467,
     "peak": 0.0
   },
@@ -52,6 +55,7 @@
     "length": 366.0,
     "beam": 48.0,
     "draft": 13.1,
+    "tanker": false,
     "reports": 52,
     "peak": 9.9
   },
@@ -66,6 +70,7 @@
     "length": 338.0,
     "beam": 46.0,
     "draft": 13.2,
+    "tanker": false,
     "reports": 43,
     "peak": 8.7
   },
@@ -80,6 +85,7 @@
     "length": 337.0,
     "beam": 45.0,
     "draft": 11.5,
+    "tanker": false,
     "reports": 468,
     "peak": 0.0
   },
@@ -94,7 +100,68 @@
     "length": 336.0,
     "beam": 46.0,
     "draft": 11.3,
+    "tanker": false,
     "reports": 14,
     "peak": 9.6
+  },
+  {
+    "id": 35,
+    "name": "EVER LOVELY",
+    "time": 1704067360,
+    "lat": 33.72635,
+    "lon": -118.25964,
+    "speed": 0.0,
+    "heading": 201.0,
+    "length": 335.0,
+    "beam": 46.0,
+    "draft": 11.1,
+    "tanker": false,
+    "reports": 55,
+    "peak": 7.6
+  },
+  {
+    "id": 29,
+    "name": "ANWAAR TRABLUS",
+    "time": 1704067373,
+    "lat": 33.73706,
+    "lon": -118.22043,
+    "speed": 0.0,
+    "heading": 84.0,
+    "length": 250.0,
+    "beam": 44.0,
+    "draft": 9.0,
+    "tanker": true,
+    "reports": 81,
+    "peak": 7.1
+  },
+  {
+    "id": 102,
+    "name": "TARBET SPIRIT",
+    "time": 1704067266,
+    "lat": 33.73383,
+    "lon": -118.1629,
+    "speed": 0.4,
+    "heading": 35.0,
+    "length": 244.0,
+    "beam": 42.0,
+    "draft": 10.0,
+    "tanker": true,
+    "reports": 463,
+    "peak": 0.4
+  },
+  {
+    "id": 24,
+    "name": "ESTEEM HOUSTON",
+    "time": 1704067345,
+    "lat": 33.72411,
+    "lon": -118.22003,
+    "speed": 0.1,
+    "heading": 68.0,
+    "length": 183.0,
+    "beam": 32.0,
+    "draft": 11.1,
+    "tanker": true,
+    "reports": 142,
+    "peak": 7.9
   }
 ]

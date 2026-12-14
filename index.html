@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101c24">
-  <title>The Waiting Sea — San Pedro Bay</title>
+  <meta name="theme-color" content="#0b202b">
+  <title>Port of Long Beach — Cargo Ship Simulator</title>
   <link rel="icon" href="./soundings.svg">
   <link rel="preload" as="image" href="./harbor.webp">
-  <script type="module" crossorigin src="./assets/index-xdIaZ1f3.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BSLMWjmQ.css">
+  <script type="module" crossorigin src="./assets/index-yfql_8wk.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Bduq56fC.css">
 </head>
 <body data-mode="harbor">
   <div id="harbor"></div>
@@ -16,15 +16,18 @@
   <div id="map" hidden></div>
   <div id="shade"></div>
   <header>
-    <div class="brand"><svg viewBox="0 0 44 38" fill="none" stroke="currentColor" stroke-width="3.6" aria-hidden="true"><path d="M2 13Q11 2 22 10T42 7M2 22Q11 11 22 19T42 16M2 31Q11 20 22 28T42 25"/></svg>Soundings</div>
-    <nav aria-label="View">
-      <button id="scene" aria-pressed="true"><i data-lucide="waves"></i>Harbor</button>
-      <button id="explore" aria-pressed="false"><i data-lucide="compass"></i>Explore</button>
-      <div id="views" role="group" aria-label="Explore view" hidden>
-        <button id="models" aria-pressed="false">3D</button>
-        <button id="chart" aria-pressed="false">2D</button>
-      </div>
-    </nav>
+    <div class="brand"><img src="./soundings.svg" alt="">Soundings<span>San Pedro Bay<br>Field series · 01</span></div>
+    <div class="switchboard">
+      <nav aria-label="View">
+        <button id="scene" aria-pressed="true"><svg class="marine" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18l2-8h6l2 8M8 10h8M9 10V5l3-2 3 2v5M4 5l2 1m12 0 2-1M2 20q2 2 5 0t5 0 5 0 5 0M9 14h6"/></svg>Harbor</button>
+        <button id="explore" aria-pressed="false"><svg class="marine" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M17 7l-3 7-7 3 3-7z"/><path d="M17 7l-7 3 4 4Z" fill="currentColor"/></svg>Explore</button>
+        <div id="views" role="group" aria-label="Explore view" hidden>
+          <button id="models" aria-pressed="false">3D</button>
+          <button id="chart" aria-pressed="false">2D</button>
+        </div>
+      </nav>
+      <button id="fold" aria-expanded="true" aria-controls="pilot layers" hidden>Hide panels</button>
+    </div>
     <div class="tools">
       <button id="weatherToggle" aria-label="Weather settings" aria-controls="weatherPanel" aria-expanded="false" title="Weather settings"><i data-lucide="cloud-sun"></i></button>
       <button id="audio" aria-pressed="false" aria-label="Ocean sound" title="Venice Beach field recording"><i data-lucide="volume-x"></i></button>
@@ -36,16 +39,28 @@
     <div id="terrainCredits" hidden>Cesium World Terrain</div>
     <div id="pilot">
       <section id="fleetPanel" aria-label="Ship directory" hidden>
-        <button id="enterTerminal">Port operations <span>Explore →</span></button>
+        <button id="enterTerminal"><svg class="marine" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h13M4 21l2-12h5l2 12M5 16h7M2 9h20L9 3 4 9m5-6v6m10 0v6m-2 0h4v3h-4z"/></svg>Port operations <span>Enter →</span></button>
         <div class="fleetRow">
           <button id="prevShip" aria-label="Previous ship">‹</button>
           <select id="shipPicker" aria-label="Jump to ship"></select>
           <button id="nextShip" aria-label="Next ship">›</button>
         </div>
+        <button id="shipCrew">View ship’s crew →</button>
         <label><input id="neighbors" type="checkbox"> Show nearby AIS ships</label>
         <details open>
           <summary>Ship details · Jan 1, 2024</summary>
           <div aria-live="polite">
+            <svg id="hullPlan" viewBox="0 0 420 85" role="img" aria-label="Schematic plan comparing ship length and beam against a 100 metre scale">
+              <defs><pattern id="bays" width="12.6" height="5" patternUnits="userSpaceOnUse"><rect width="11" height="4" fill="currentColor"/></pattern></defs>
+              <g id="footprint" transform="translate(8 34)">
+                <path d="M0 -19 Q0 -27 12 -27 H341 Q379 -27 399 0 Q379 27 341 27 H12 Q0 27 0 19Z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+                <path d="M8 -21H65V21H8ZM95 -22H332V22H95ZM335 -17H360V17H335Z" fill="url(#bays)"/>
+                <path d="M72 -15H83V-24H89V24H83V15H72Z" fill="var(--amber)"/>
+                <path d="M372 0H398M390 -5L398 0L390 5" fill="none" stroke="currentColor" stroke-width="2"/>
+              </g>
+              <path d="M8 71V78H108V71M58 72V78" fill="none" stroke="currentColor" stroke-width="1.5"/>
+              <text x="118" y="82" font-size="15" fill="currentColor">100 m</text>
+            </svg>
             <p id="shipDescription"></p>
             <dl id="dimensions"></dl>
             <div id="shipFix"></div>
@@ -59,6 +74,7 @@
       <section id="terminalPanel" aria-label="Port operations" hidden>
         <button id="leaveTerminal">← AIS fleet</button>
         <button id="watchToggle" aria-controls="watch" aria-expanded="false">Run full bay simulation →</button>
+        <button id="portCrew">Crew &amp; port workforce →</button>
         <div id="watch" hidden>
           <small>Simulation · Elapsed time</small>
           <output id="watchStatus"></output>
@@ -78,6 +94,9 @@
           <option value="basin">Pier T · West Basin</option>
           <option value="arrival">Vessel approach</option>
           <option value="crane">Crane 02 · Ship side</option>
+          <option value="cab">Crane 02 · Operator cab</option>
+          <option value="wing">Ship · Bridge wing</option>
+          <option value="driver">Yard tractor · Driver</option>
           <option value="truck">Truck transfer lane</option>
           <option value="crew">Quayside crew</option>
           <option value="yard">Container yard</option>
@@ -107,6 +126,26 @@
             <option value="30" hidden>30×</option><option value="120" hidden>120×</option>
           </select>
         </div>
+      </section>
+      <section id="ledger" hidden aria-label="Personnel register">
+        <button id="closeLedger">← Return to controls</button>
+        <small>Personnel register · Fictional crew</small>
+        <select id="company" aria-label="Ship or terminal"></select>
+        <input id="findCrew" type="search" placeholder="Search name, role or station" aria-label="Search personnel">
+        <select id="employee" aria-label="Employee"></select>
+        <output id="noCrew" hidden>No matching personnel</output>
+        <article>
+          <h3 id="rank"></h3>
+          <div id="duty"></div>
+          <p id="assignment"></p>
+          <progress id="jobProgress" max="1" aria-label="Assignment progress"></progress>
+          <div id="logEntry"></div>
+          <button id="visit"></button>
+          <small>Reports to</small>
+          <div id="supervisor"></div>
+          <div id="reports"></div>
+          <p id="story"></p>
+        </article>
       </section>
       <div id="weatherPanel" hidden>
         <small>3D harbor weather</small>
@@ -141,12 +180,12 @@
       <button id="returnPort">← Return to simulation</button>
     </section>
     <section class="intro">
-      <div class="eyebrow"><b></b>San Pedro Bay, CA</div>
-      <h1>The Waiting<br><em>Sea</em></h1>
-      <p>The 2021 container ship backlog at the<br class="wide"> ports of Los Angeles and Long Beach.</p>
+      <div class="eyebrow"><b></b>Cargo ship simulator</div>
+      <h1>Port of<br><em>Long Beach</em></h1>
+      <p>Follow ships through San Pedro Bay.<br>Historical AIS tracks · Simulated operations</p>
       <small>Drag to orbit · Pinch or scroll to zoom</small>
     </section>
-    <button id="inspect" aria-label="Inspect the 3D vessel"><span>Explore vessel <i data-lucide="box"></i></span><b></b></button>
+    <button id="inspect" aria-label="Inspect the 3D vessel"><span>Explore vessel <svg class="marine" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l-3-7 9-3 9 3-3 7M12 8v9M6 10V5h12v5M12 2v3M2 20q2 2 5 0t5 0 5 0 5 0"/></svg></span><b></b></button>
     <section id="stats" aria-label="Selected dataset totals">
       <div><strong id="waiting"></strong><span><b></b>Waiting</span></div>
       <div><strong id="berthed"></strong><span><b></b>At berth</span></div>
@@ -254,6 +293,14 @@
       <input hidden id="csv" type="file" accept=".csv" multiple>
     </aside>
     <div id="mapnote" hidden></div>
+    <div id="chartScale" hidden>
+      <svg viewBox="0 0 40 56" aria-label="True north">
+        <text x="20" y="11" text-anchor="middle" fill="currentColor">N</text>
+        <path d="M20 16L10 50L20 43L30 50Z" stroke="currentColor" fill="none"/>
+        <path d="M20 16L20 43L10 50Z" fill="currentColor"/>
+      </svg>
+      <output></output><i></i>
+    </div>
     <div id="error" role="alert" hidden></div>
     <footer>
       <div class="timeline">

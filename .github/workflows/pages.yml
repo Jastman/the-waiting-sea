@@ -1,0 +1,63 @@
+name: Publish Soundings
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+        if: github.ref == 'refs/heads/main'
+      - name: Stage the approved prebuilt Pages branch
+        if: github.ref == 'refs/heads/gh-pages'
+        run: |
+          mkdir dist
+          git archive HEAD -- . ':!.github' | tar -x -C dist
+          cp .github/configure-pages.js .
+      - name: Configure public Cesium browser access in the Pages artifact
+        env:
+          CESIUM_ION_PUBLIC_TOKEN: ${{ secrets.CESIUM_ION_PUBLIC_TOKEN }}
+          CESIUM_AIS_ASSET_ID: ${{ vars.CESIUM_AIS_ASSET_ID }}
+        run: |
+          if [ -z "$CESIUM_ION_PUBLIC_TOKEN" ]; then
+            echo "::error::Set CESIUM_ION_PUBLIC_TOKEN to a restricted public browser token."
+            exit 1
+          fi
+          node configure-pages.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
+        id: publish
+      - name: Confirm published browser configuration and World Terrain access
+        env:
+          SITE: ${{ steps.publish.outputs.page_url }}
+        run: |
+          node --input-type=module <<'JS'
+          const site = new URL(process.env.SITE)
+          const response = await fetch(new URL('ion-config.json',site),{cache:'no-store'})
+          if (!response.ok) throw new Error(`Pages configuration: HTTP ${response.status}`)
+          const {accessToken} = await response.json()
+          if (!accessToken) throw new Error('Published configuration has no ion browser token')
+          const terrain = await fetch('https://api.cesium.com/v1/assets/1/endpoint',{
+            headers:{Authorization:`Bearer ${accessToken}`,Referer:site.href,Origin:site.origin},
+          })
+          if (!terrain.ok) throw new Error(`World Terrain: HTTP ${terrain.status}`)
+          if ((await terrain.json()).type!=='TERRAIN') throw new Error('Missing World Terrain endpoint')
+          JS

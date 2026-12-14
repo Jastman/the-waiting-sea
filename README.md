@@ -3,7 +3,7 @@
 Explore San Pedro Bay through historical ship traffic, a CesiumJS voyage
 replay and a working container terminal rendered with Three.js and WebGPU.
 
-**Watch the 40-second trailer with sound**
+**Watch the [40-second trailer with sound](https://jastman.github.io/the-waiting-sea/report.html#trailer)** · 720p, 30 fps
 
 [Download the MP4](https://raw.githubusercontent.com/Jastman/the-waiting-sea/main/public/The-Waiting-Sea.mp4) · [Cesium ion setup](ION-SETUP.txt)
 
@@ -62,27 +62,62 @@ Locate in 2D zooms to the ship's first fix.
 The fleet uses the first five minutes of January 1, 2024 UTC; the weather
 controls operate independently. Each vessel uses the shared Blender hull
 scaled to its AIS length and beam with its reported heading. Hull paint,
-container layout and terminal geometry are design choices.
+container layout and equipment positions are modeled. The map and ship
+cards retain the AIS antenna coordinates. Where a centered hull would
+overlap land, the 3D model moves sideways by the smallest whole-metre
+offset that clears the quay by 1.5 m (6–12 m for three of seven vessels).
 
 ### Port operations
+
+**Run full bay simulation** starts a shared clock for the offshore queue,
+transits through Queens Gate and Angels Gate, and nine working quays.
+Choose a vessel to follow, ride the bridge or bow, or fly to any of the
+296 NOAA berth entries. WASD detaches the camera. The clock defaults to
+1×; pause or accelerate without changing the schedule. Reduced-motion
+users can press Play. **Short port call** returns to the scrubbed sequence.
+
+The simulation uses 55 visits spanning noon PDT on September 15, 2021,
+including eight tankers. Waiting positions are visit summaries, not
+simultaneous fixes. Overlapping swing circles are separated. V102 and V138
+lack measured lengths and use 295 m and 230 m respectively. The eight
+sailing vessels and eight alongside the other quays are separate simulated
+traffic, not reconstructed AIS. The West Basin circuit hands ships to the
+Pier T crane sequence every 45 simulation minutes. Lanes, operating times,
+vessel assignments and recurring load cycles are not dispatch records.
+The simulation is neither a navigation tool nor a live harbor feed.
 
 Choose **Explore → 3D → Port operations**. The 152-second port call loops
 from approach through three ship-to-truck transfers and departure. Select
 Arrival, Lift, Handoff or Exit to jump in time. Dragging the timeline pauses
 the action. Play at 1×, 2× or 4×; reduced-motion users start paused.
-The camera menu jumps between six locations without changing the clock.
+Choose **Pier T · West Basin** for a wide view of Terminal Island, its
+waterways and bridge connections. The camera menu jumps between seven
+locations without changing the clock.
 Use the same orbit, pan, zoom and flight controls to explore freely.
 **AIS fleet** returns to the previously selected recorded vessel.
 The three cranes have separate lock, hoist, traverse, handoff and return
 times. The phase readout follows the center crane; trucks clear the same
 lane front to back. The simulated schedule is compressed, not a throughput estimate.
 
+The crew camera starts alongside a worker. The walking rig solves two-link
+legs from the moving ankle targets, keeping the boots planted during stance.
+Truck axles turn with vehicle travel. The 600 × 290 m active apron lies
+on the Port of Long Beach's Pier T, along the West Basin face between
+(-118.244333, 33.751010) and (-118.232878, 33.754372). `pier.py` aligns
+the apron to that NOAA edge, checks the entire approach and departure
+envelope against land, and triangulates the surrounding chart polygons.
+`harbor-structures.json` contains BRIDGE, BUISGL and SILTNK polygon
+features extracted by `coast.py`. Bridge approaches, unreported heights,
+yard rows, auxiliary buildings and crane locations are modeled.
+
 This is a compressed simulation of a container terminal, not a live feed,
 surveyed port layout or replay of a named ship. The Blender carrier is
 295 m long. Hoists, vehicles, yard movements and pedestrian routes use the
 simulation clock, independent of the weather and solar controls.
-Run `TERMINAL=1 python model.py` with the Blender dependencies listed
-below to regenerate `terminal.blend` and `public/terminal.glb`. The
+Run `TERMINAL=1 python model.py` with Shapely 2.1+ and the Blender dependencies listed
+below to regenerate `terminal.blend` and `public/terminal.glb`. Run
+`python graphics/surfaces.py` with NumPy and Pillow from the project
+root to regenerate the apron, paint and corrugated panel maps. The
 movable boxes use positions derived from the carrier's seeded stack layout.
 
 ### Real-time ocean
@@ -185,9 +220,7 @@ a spatial tide model. No squat, vessel motion or safety margins are included.
 Not for navigation.
 
 **World bathymetry** streams Cesium ion terrain asset 2426648 with 5 m
-contours. Set `accessToken` in `public/ion-config.json` before building
-or `dist/ion-config.json` after building. Use a restricted public read token
-authorized for that asset. No LAS upload is needed for terrain. The terrain
+contours. Enable it at deployment as described below. No LAS upload is needed for terrain. The terrain
 is regional context only: its heights are not used as MLLW soundings. Turn
 it off for the local cell cutaway. The local scene uses zero as its MLLW
 display reference, not an ellipsoid-to-chart-datum transformation.
@@ -195,11 +228,19 @@ display reference, not an ellipsoid-to-chart-datum transformation.
 ## Optional Cesium ion streaming
 
 See `ION-SETUP.txt`. Use a single restricted public `assets:read` token
-for the uploaded LAS asset and three Asset Depot IDs: 1 (World Terrain),
-3830182 (Google Maps Satellite) and 2426648 (World Bathymetry). In
-**Data & sources → Connect Cesium ion**, enter the token and LAS ID to
-override the deployment configuration for this tab. Connect reloads the
-app. Clear removes the override. Do not commit private credentials.
+for the uploaded LAS asset and four Asset Depot IDs: 1 (World Terrain),
+3830182 (Google Maps Satellite), 2275207 (Google Photorealistic 3D Tiles)
+and 2426648 (World Bathymetry). Restrict it to the Pages site and assets.
+Set the repository Actions secret `CESIUM_ION_PUBLIC_TOKEN` and optional
+variable `CESIUM_AIS_ASSET_ID`. Choose **Settings → Pages → GitHub Actions**
+and run **Publish Soundings**. The deployment step writes only the build
+artifact, never the source tree. A prebuilt branch does not receive secrets.
+The resulting browser token is public. Never use private or write credentials;
+static hosting cannot conceal a client-side token. There is no visitor form.
+
+**Port operations → Port imagery** streams real 3D imagery where available.
+It replaces the simulation while open so captured ships and cranes are not
+drawn twice. Imagery is not live and may differ from the chart or AIS date.
 
 Explore samples World Terrain at level 10 on a 150 m grid across a 24 km
 window centered on the initial ship. The inland mask excludes the port,
@@ -212,10 +253,7 @@ not survey data. Without terrain access the Blender ranges remain.
    as a point cloud, tile to 3D Tiles, and keep the source RGB colors.
    The embedded projection is WGS 84 / UTM zone 11N (EPSG:32611), metres.
    Use ellipsoid height, not geoid correction. Check placement at San Pedro Bay.
-2. After tiling, enter the numeric ion asset ID and a public, asset-restricted
-   `assets:read` token in `dist/ion-config.json` for the prebuilt app, or in
-   `public/ion-config.json` before building. Restrict the token to your
-   app's allowed URLs. This file is public; never use private or write credentials.
+2. Set `CESIUM_AIS_ASSET_ID` to the numeric ion asset ID and redeploy.
 3. Under Explore → 2D select Jan 2024 · AIS tracks → Extrude data → Stream all-day ion cloud.
    This optional, static context layer is independent of the hourly timeline
    and filters. Turn it off for a single hour. The app does not upload data.
@@ -284,6 +322,9 @@ https://www.soest.hawaii.edu/pwessel/gshhg/), distributed under LGPL.
 Within Los Angeles and Long Beach harbors, `coast.py` replaces that coarse
 outline with NOAA ENC 1:12,000 land polygons (LNDARE, cells US5LGBCC,
 CD, CE, DC, DD and DE, [pinned chart mirror](https://github.com/liuzhenyu-0803/navscene/tree/71d595806e59ad0be61086a9227e48913c8dc5ba/data/US)).
+The same extract provides the berth directory (`berths.json`) and
+`harbor-details.json` shoreline constructions, pontoons, moorings, piles,
+dry dock, lateral buoys and beacons. Their 3D profiles are modeled.
 These generalized chart outlines postdate the AIS fixes. Icons mark AIS
 reference points, not surveyed hull footprints. Not for navigation.
 Rebuild with `pip install basemap==1.4.1 basemap-data-hires==2.0.0 fiona shapely`

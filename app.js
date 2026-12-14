@@ -1,6 +1,6 @@
 import { createIcons, Waves, CloudSun, Info, Maximize, Play, Pause, X, Box, Plus, Minus, LocateFixed, Upload } from 'lucide'
 import { weatherController } from './weather.js'
-import { configureIon } from './ion.js'
+import { ionConfig } from './ion.js'
 import { Compass, Volume2, VolumeX } from 'lucide'
 
 const icons = { Waves, CloudSun, Info, Maximize, Play, Pause, X, Box, Plus, Minus, LocateFixed, Upload, Compass, Volume2, VolumeX }
@@ -147,6 +147,7 @@ function setViews(flat) {
   $('#chart').setAttribute('aria-pressed',flat)
 }
 function mode(map, flying=false) {
+  bay?.closeScan()
   bay?.lab.close()
   showWeather(false)
   weather.stop()
@@ -227,10 +228,26 @@ async function openChart(closeup=false) {
   }
 }
 $('#chart').onclick = ()=>{
+  if (!$('#scanPanel').hidden) return bay.closeScan()
   if (!$('#lab').hidden) return bay.lab.setFlat(true)
   if (document.body.dataset.mode==='map') return bay?.flat()
   return openChart()
 }
+$('#scanPort').onclick = async ()=>{
+  const button = $('#scanPort')
+  button.disabled = true
+  try {
+    if (!(await ionConfig()).accessToken) {
+      notify(new Error('Google Photorealistic 3D Tiles are not enabled on this deployment.'))
+      return
+    }
+    if (document.body.dataset.mode!=='flight' || $('#terminalPanel').hidden) return
+    await openChart()
+    if (bay && document.body.dataset.mode==='map') await bay.openScan()
+  } catch (error) { notify(error) }
+  finally { button.disabled = false }
+}
+$('#returnPort').onclick = openModels
 $('#inspect').onclick = async () => {
   $('#vessel').showModal()
   try {
@@ -262,6 +279,5 @@ $('#toPort').onclick = async ()=>{
   if (document.body.dataset.mode==='flight') $('#enterTerminal').click()
 }
 configure('reports')
-configureIon(notify)
 createIcons({icons})
 startScene('harbor')

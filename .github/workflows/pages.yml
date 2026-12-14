@@ -23,6 +23,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci && npm run build
+      - name: Configure public Cesium browser access in the Pages artifact
+        env:
+          CESIUM_ION_PUBLIC_TOKEN: ${{ secrets.CESIUM_ION_PUBLIC_TOKEN }}
+          CESIUM_AIS_ASSET_ID: ${{ vars.CESIUM_AIS_ASSET_ID }}
+        run: node configure-pages.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

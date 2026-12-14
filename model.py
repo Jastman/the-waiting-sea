@@ -174,10 +174,10 @@ if os.getenv('REPLAY'):
 if os.getenv('TERMINAL'):
     bpy.data.objects.remove(ship, do_unlink=True)
     from terminal import build
-    build(box, beam, finish, colors, transfer_bays)
+    build(box, beam, finish, colors, transfer_bays, verts, faces, slots)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('terminal.blend'))
     bpy.ops.export_scene.gltf(filepath=os.path.abspath('public/terminal.glb'),
-                              export_materials='NONE', export_vertex_color='ACTIVE')
+                              export_materials='NONE', export_vertex_color='ACTIVE', export_extras=True)
     raise SystemExit
 ship.select_set(True)
 bpy.ops.export_scene.gltf(filepath=os.path.abspath('public/carrier.glb'),use_selection=True,

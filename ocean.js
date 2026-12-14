@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import { Fn, cameraPosition, cameraViewMatrix, dot, exp, float, dFdx, dFdy, mix, normalize,
+import { Fn, If, cameraPosition, cameraViewMatrix, dot, exp, float, dFdx, dFdy, mix, normalize,
   positionLocal, positionWorld, reflector, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { createSpectrum } from './spectrum.js'
 
@@ -25,6 +25,10 @@ export function createOcean(renderer,scene,camera,geometry,detail) {
   const rain = uniform(0)
   const offset = uniform(new T.Vector2())
   const origin = uniform(new T.Vector2())
+  const wakes = Array.from({length:2},()=>({
+    stern:uniform(new T.Vector2()),axis:uniform(new T.Vector2()),strength:uniform(0),
+  }))
+  const center = new T.Vector3()
   const sample = (band,p)=>texture(band.map,p.div(band.span).add(.5/band.map.image.width),0)
 
   material.positionNode = Fn(()=>{
@@ -72,9 +76,23 @@ export function createOcean(renderer,scene,camera,geometry,detail) {
     const sigma = variance.add(.001).add(rain.mul(.007))
     const glint = exp(alignment.sub(1).mul(2).div(sigma)).div(sigma)
       .mul(sun.y.max(0).sqrt()).mul(fresnel).mul(smoothstep(.008,.12,eye.y))
-    const foam = smoothstep(.38,.63,field.y).mul(smoothstep(.03,.22,field.x))
+    const foam = smoothstep(.38,.63,field.y).mul(smoothstep(.03,.22,field.x)).toVar()
+    // Propeller wash and diverging foam lines ride the displaced wave surface.
+    for (const {stern,axis,strength} of wakes) {
+      If(strength.greaterThan(0),()=>{
+        const delta = stern.sub(p)
+        const aft = dot(delta,axis)
+        const lateral = dot(delta,vec2(axis.y,axis.x.negate())).add(ripples.x.mul(8)).abs()
+        const width = aft.max(0).mul(.09).add(7)
+        const wash = float(1).sub(smoothstep(0,width,lateral))
+        const edge = lateral.sub(aft.mul(.22).add(15)).abs()
+        const trail = wash.add(float(1).sub(smoothstep(0,6,edge)).mul(.5))
+        const fade = smoothstep(-10,8,aft).mul(float(1).sub(smoothstep(20,430,aft)))
+        foam.addAssign(trail.mul(fade).mul(strength).mul(ripples.y.add(.36).clamp(0,.85)))
+      })
+    }
     const surface = mix(waterBody,reflected,fresnel).add(radiance.mul(glint))
-    return mix(surface,vec3(.73,.81,.82).mul(light),foam)
+    return mix(surface,vec3(.73,.81,.82).mul(light),foam.min(1))
   })()
 
   const wind = new T.Vector3()
@@ -91,7 +109,21 @@ export function createOcean(renderer,scene,camera,geometry,detail) {
       light.value = .035+daylight*(1-.52*cover)
       rain.value = wet
     },
-    update(camera,dt) {
+    update(camera,dt,sailing=[]) {
+      const nearby = sailing.filter(v=>v.pose.speed>.2)
+      for (const vessel of nearby) vessel.distance = vessel.model.getWorldPosition(center).distanceTo(camera)
+      nearby.sort((a,b)=>a.distance-b.distance)
+      wakes.forEach(({stern,axis,strength},i)=>{
+        const ship = nearby[i]
+        strength.value = 0
+        if (!ship || ship.distance>2200) return
+        const model = ship.model
+        model.getWorldPosition(center)
+        const yaw = model.rotation.y+model.parent.parent.rotation.y
+        axis.value.set(Math.cos(yaw),-Math.sin(yaw))
+        stern.value.set(center.x,center.z).addScaledVector(axis.value,-ship.length*.48)
+        strength.value = Math.min(1,ship.pose.speed/3.5)
+      })
       // Snap by metres to avoid moving the sampling grid with every camera tremor.
       mesh.position.set(Math.round(camera.x),0,Math.round(camera.z))
       origin.value.set(mesh.position.x,mesh.position.z)

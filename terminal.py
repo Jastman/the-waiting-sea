@@ -3,12 +3,177 @@ import math
 import random
 
 
-def build(box, beam, finish, colors, bays):
-    orange, cream, steel, rubber, glass = 'eb572b','edf0de','334453','17222b','25485a'
-    gold, concrete, navy = 'ffb12e','92918b','1b3643'
+def build(box, beam, finish, colors, bays, verts, faces, slots):
+    orange, cream, steel, rubber, glass = 'b74729','d5d6cc','45505b','242529','253943'
+    gold, concrete, navy = 'd89934','92918b','263546'
+    chrome, silver, red = 'aab3b3','d6dfdf','be2c19'
+    smooth_faces = []
+
+    def loft(rows, color, axis='z', sides=20, power=1):
+        """Elliptical cross-sections sharing vertices for smooth shading."""
+        start = len(verts)
+        for k, (x,y,z,rx,ry) in enumerate(rows):
+            for i in range(sides):
+                a = math.tau*i/sides
+                c, s = math.cos(a), math.sin(a)
+                u = rx*math.copysign(abs(c)**power,c)
+                v = ry*math.copysign(abs(s)**power,s)
+                verts.append((x+u,y+v,z) if axis=='z' else (x+u,y,z-v))
+                if k:
+                    j = start+k*sides+i
+                    n = start+k*sides+(i+1)%sides
+                    smooth_faces.append(len(faces))
+                    faces.append((j-sides,n-sides,n,j))
+                    slots.append(color)
+        faces.extend([tuple(range(start,start+sides))[::-1],tuple(range(len(verts)-sides,len(verts)))])
+        slots.extend([color,color])
+
+    def rounded(name):
+        obj = finish(name)
+        for i in smooth_faces:
+            obj.data.polygons[i].use_smooth = True
+        smooth_faces.clear()
+        return obj
+
+    def oval(x,y,z,w,d,h,color):
+        loft([(x,y,z+h*math.sin(a),w*math.cos(a),d*math.cos(a))
+              for a in (i*math.pi/10 for i in range(-5,6))],color,sides=14)
+
     random.seed(306)
+    from pier import build_coast
+    fits = build_coast(verts,faces,slots,finish,beam)
+    # Low draw-call silhouette for distant vessels on the shipping lanes.
+    loft([(0,0,-4,138,18),(0,0,14,147,21)],navy,power=.36)
+    for x in range(-126,126,18):
+        if x==-90:
+            continue
+        for side in (-1,1):
+            box(x,side*9,22,17,17,16,random.choice(colors))
+    box(-88,0,29,12,27,30,cream)
+    box(-84,0,42,10,41,3,cream)
+    box(-96,0,43,6,9,11,red)
+    rounded('TrafficHull')
+    # Product carrier: continuous tank deck, pipe racks, manifold and aft accommodation.
+    loft([(0,0,-6,139,17),(0,0,3,144,20)],'8d392b',sides=48,power=.42)
+    loft([(0,0,3,144,20),(0,0,15,147,21)],navy,sides=48,power=.42)
+    loft([(0,0,15,147,21),(0,0,15.4,147,21)],'8c6854',sides=48,power=.42)
+    for y in (-4,-2,0,2,4):
+        beam((-78,y,16.5),(114,y,16.5),.41,silver)
+        beam((10,y,16.5),(10,y,19),.38,red)
+    for x in range(-70,116,12):
+        box(x,0,15.85,.48,12,.95,steel)
+        for side in (-1,1):
+            y = side*12
+            oval(x,y,15.65,2.2,2.2,.55,chrome)
+            beam((x,y,16),(x,side*5,16),.23,cream)
+            box(x,side*19.8,16,.09,.09,1.35,cream)
+    for side in (-1,1):
+        box(20,side*19.8,16.67,190,.08,.08,cream)
+        box(11,side*11,17.9,14,16,.38,steel)
+        for x in range(6,18,2):
+            beam((x,side*4,19),(x,side*19,19),.37,silver)
+        beam((28,side*10,15),(28,side*10,27),.71,gold)
+        beam((28,side*10,26),(4,side*10,22),.52,gold)
+    box(-94,0,27,26,27,24,cream)
+    for z in range(20,40,3):
+        box(-94,0,z,26.6,28,.42,silver)
+        for y in range(-12,13,3):
+            box(-80.9,y,z+1.4,.3,1.3,1.12,glass)
+    box(-85,0,41,12,41,4,cream)
+    box(-85,0,42,12.2,41.2,1.36,glass)
+    for y in range(-20,21,2):
+        box(-78.82,y,42,.18,.13,1.5,cream)
+    box(-110,0,34,8,10,33,red)
+    box(-110,0,50,8.1,10.1,4,steel)
+    beam((-86,0,43),(-86,0,54),.4,cream)
+    rounded('Tanker')
+    random.seed(306)
+    box(0,77,2.955,360,154,.09,concrete)
+    for y in (5,31):
+        box(0,y,3.08,350,.4,.16,steel)
+    for x in range(-174,175,12):
+        for y in (15,21,55,65):
+            box(x,y,3.02,5,.18,.03,cream)
+        box(x,-.28,1.4,2,1.2,4,rubber)
+    finish('SatelliteApron')
+    for x in range(-168,169,14):
+        if x%98==0:
+            continue
+        for y in (91,119):
+            for row in range(5):
+                for level in range(random.randint(1,4)):
+                    box(x,y+row*2.6,4.36+level*2.71,12.18,2.44,2.65,random.choice(colors))
+    finish('SatelliteStacks')
+    random.seed(306)
+    layout = random.Random(812)
+    for i in range(-8,9):
+        x = i*166
+        for y in (319,331):
+            if not fits(x,y,166,10):
+                continue
+            box(x,y,2.94,166,10,.07,'474951')
+            for j in range(-78,79,12):
+                box(x+j,y,3,6,.15,.07,cream)
+        for j in range(5):
+            y = 424+187*j
+            if not fits(x,y,156,150):
+                continue
+            height = 10+(i*47+j*17)%14
+            use = layout.random()
+            if y<800:
+                use = 1
+            if use<.6:
+                depth = layout.choice((82,107,126))
+                width = layout.choice((94,118,146))
+                roof = layout.choice(('a3a29a','848989','959c9f','bdb9af','828383'))
+                box(x,y,height*.5+2.9,width,depth,height,'7f8586')
+                box(x,y,height+3,width+3,depth+3,1,roof)
+                for k in range(12-width//2,width//2-5,12):
+                    box(x+k,y-depth/2,6.1,6,.5,6,steel)
+                    box(x+k,y-depth/2-1,9.4,7,3,.34,chrome)
+                    if layout.random()<.5:
+                        box(x+k,y+12,height+4,2.8,depth*.59,.96,chrome)
+            elif use<.79:
+                for dx in (-39,29):
+                    for dy in (-32,32):
+                        a,b = x+dx,y+dy
+                        loft([(a,b,2.8,26,26),(a,b,height+9,26,26),
+                              (a,b,height+11,4,4)],'c4c0b4',sides=32)
+                        for h in (7,height+8):
+                            loft([(a,b,h,26.1,26.1),(a,b,h+.42,26.1,26.1)],steel,sides=32)
+            else:
+                for k in range(9):
+                    for row in range(5):
+                        if layout.random()<.23:
+                            continue
+                        h = 2.7*layout.randint(1,5)
+                        box(x-56+k*14,y-58+row*26,2.9+h/2,12.2,15,h,layout.choice(colors))
+        for y in (349,530):
+            if not fits(x,y,6,1):
+                continue
+            box(x,y,19,.45,.45,32,steel)
+            box(x,y,35,6,1,.5,cream)
+    for i in range(-14,15):
+        x = i*98
+        for y in range(-850,311,28):
+            if (abs(x)<350 and y>=-10) or (abs(x)<565 and 0<y<80) or not fits(x,y,96,26):
+                continue
+            box(x,y-10,2.93,96,5,.04,'54565a')
+            for j in range(-3,4):
+                if layout.random()<.12:
+                    continue
+                height = layout.randint(1,5)*2.7
+                box(x+j*13,y+1,2.9+height/2,12.15,12.9,height,layout.choice(colors))
+        if abs(x)>350 and fits(x,35,98,65):
+            for y in (5,31):
+                box(x,y,3,98,.4,.21,steel)
+            for y in (15,21,67):
+                for j in range(-42,43,12):
+                    box(x+j,y,2.95,6,.16,.05,cream)
+    rounded('District')
     box(0,145,-3,600,290,12,concrete)
-    box(0,147,3,598,284,.04,'596068')
+    box(0,147,3,598,284,.04,'8e8b85')
+    finish('Pavement')
     for x in range(-294,295,12):
         box(x,-.28,1.4,2,1.2,4,rubber)
         box(x,1,3.34,.7,.8,.7,gold)
@@ -17,6 +182,16 @@ def build(box, beam, finish, colors, bays):
     for y in (5,31):
         box(0,y,3.1,580,.45,.2,steel)
         box(0,y,3.21,580,.12,.04,concrete)
+    for y in (18,66,76):
+        for x in range(-215,216,54):
+            sign = -1 if y==76 else 1
+            box(x,y,3.033,3.2,.25,.015,cream)
+            for side in (-1,1):
+                beam((x+sign*1.6,y,3.036),(x+sign*.45,y+side*.78,3.036),.06,cream)
+    for x in range(-280,281,10):
+        box(x,36,3.031,1.4,.43,.015,rubber)
+        for i in range(-5,6):
+            box(x+i*.12,36,3.043,.025,.43,.01,concrete)
     for y in (2,34,38,44,61,82):
         box(0,y,3.04,592,.19,.03,gold)
     for x in range(-296,297,4):
@@ -44,6 +219,7 @@ def build(box, beam, finish, colors, bays):
             box(x+i,237.8,7,6,1,8,navy)
             box(x+i,237,11,7,1,.5,gold)
             box(x+i,237.8,17,8,1,2,glass)
+    finish('Infrastructure')
     for x in range(-266,267,14):
         if abs(x)%98 < 10:
             continue
@@ -51,6 +227,7 @@ def build(box, beam, finish, colors, bays):
             for row in range(5):
                 for level in range(random.randint(2,5)):
                     box(x,y+row*2.6,4.36+level*2.71,12.18,2.44,2.65,random.choice(colors))
+    finish('Stacks')
     for y in (91,119,147,191,219):
         for edge in (-4,15):
             box(0,y+edge,3.05,565,.22,.05,gold)
@@ -85,6 +262,31 @@ def build(box, beam, finish, colors, bays):
         beam((x,30,18),(x,10,45),.5,orange)
         beam((x*.85,15,64),(x*.38,6,95),1,orange)
         box(s*3,1,64,1.4,116,3,cream)
+        for z in (65.5,66,66.5):
+            box(s*4.15,1,z,.075,116,.075,steel)
+        for y in range(-56,59,2):
+            box(s*4.15,y,66,.075,.075,1.1,steel)
+        for y in range(-56,56,4):
+            beam((s*3.74,y,62.65),(s*3.74,y+4,65.4),.075,steel)
+        box(s*3.95,1,65.45,.9,116,.12,steel)
+        for y in (5,31):
+            for i in range(-2,3):
+                box(x+i,y,3.6,.77,1.25,.74,rubber)
+            for side in (-1,1):
+                for h in range(7,63,3):
+                    offset = (15-y)*(h-5)/59
+                    box(x*(1-.15*(h-5)/59)+side*1.25,y+offset,h,.1,2.56,.13,steel)
+        for z in range(11,60,6):
+            dx = x*(1-.15*(z-5)/59)
+            y = 5+10*(z-5)/59
+            box(dx,y-1.5,z,3.6,2,.13,steel)
+            box(dx,y-2.45,z+1,3.6,.07,.07,gold)
+            for i in (-1,0,1):
+                box(dx+i*1.7,y-2.45,z+.5,.07,.07,1,gold)
+        for side in (-1,1):
+            beam((x+side*.34,3.5,4.5),(x*.85+side*.34,13.5,64),.05,steel)
+        for i in range(176):
+            box(x*(1-.15*i/176),3.5+10*i/176,4.5+i*.338,.72,.055,.05,chrome)
         for y in (-56,-34,-12,35,56):
             beam((s*3,6,95),(s*3,y,65),.23,steel)
     box(0,6,95,8,2,2,orange)
@@ -92,6 +294,11 @@ def build(box, beam, finish, colors, bays):
         box(0,y,65,7,.45,.6,steel)
     box(0,45,69,10,19,7,cream)
     box(0,45,70,10.1,19.1,2,orange)
+    for s in (-1,1):
+        for i in range(8):
+            box(s*5.09,38+i*2,69.9,.08,1.64,1.25,glass)
+        for y in range(37,54):
+            box(s*5.04,y,67.3,.08,.06,3.4,chrome)
     box(0,55,61,9,7,5,steel)
     finish('QuayCrane')
     box(0,0,0,9,5,2,orange)
@@ -102,56 +309,160 @@ def build(box, beam, finish, colors, bays):
         for y in (-.88,.88):
             box(x,y,.5,.075,.075,1,rubber)
     finish('Cables')
-    box(0,0,.48,12,2.35,.96,gold)
-    for x in range(-5,6,2):
-        box(x,0,.5,.45,2.39,1,steel)
+    box(0,0,.57,11.9,1.23,.48,'cc8524')
+    for s in (-1,1):
+        box(s*5.86,0,.35,.39,2.38,.65,gold)
+        box(0,s*1.06,.47,11.95,.2,.39,gold)
+        for x in (-5.85,-4,-2,2,4,5.85):
+            box(x,s*.88,.78,.28,.36,.55,steel)
+            box(x,s*1.18,.44,.29,.09,.31,'e6dfb5')
+        for x in (-5.85,5.85):
+            box(x,s*1.05,.119,.28,.27,.24,steel)
+        for i in range(-5,5):
+            beam((i,s*1.06,.76),(i+.55,s*1.06,.32),.047,rubber)
+    for x in (-4,4):
+        box(x,0,.91,.71,1.65,.22,steel)
     finish('Spreader')
     for i,(x,y,z) in enumerate(bays):
         color = [orange,'32a3a7',gold][i]
         box(0,0,1.33,12.15,2.4,2.66,color)
         for side in (-1,1):
-            for j in range(-19,20):
-                box(j*.3,side*1.2,1.33,.08,.08,2.5,color)
+            for h in (.065,2.595):
+                box(0,side*1.198,h,12.12,.069,.13,color)
+                for end in (-6,6):
+                    box(end,side*1.165,h,.16,.136,.13,steel)
             for j in (-.9,-.25,.25,.9):
-                box(side*6.1,j,1.33,.06,.06,2.55,cream)
+                box(side*6.1,j,1.33,.06,.06,2.55,chrome)
         finish(f'Lift{i}').location = (x,y,z)
 
-    box(0,0,1.12,12.5,2.5,.36,steel)
-    box(7.7,0,1.8,3,2.55,2.5,cream)
-    box(7.8,0,2.5,2.95,2.63,.99,glass)
-    box(7.65,0,3.12,3.12,2.7,.22,cream)
-    box(9.22,0,1.45,.14,2.1,.8,steel)
-    box(7.7,0,3.33,.5,.45,.24,gold)
+    box(0,0,1.19,12.5,2.48,.22,steel)
+    box(6.2,0,.79,5.9,1.66,.44,rubber)
+    for i in range(-6,7):
+        box(i,0,1.01,.11,2.43,.19,steel)
+    loft([(7.74,0,.98,1.41,1.17),(7.75,0,1.18,1.5,1.26),
+          (7.75,0,1.95,1.5,1.26),(7.72,0,2.06,1.47,1.22)],cream,power=.18,sides=40)
+    loft([(7.72,0,2,1.48,1.24),(7.56,0,3.04,1.31,1.18)],glass,power=.2,sides=40)
+    loft([(7.58,0,3,1.41,1.27),(7.58,0,3.12,1.42,1.28),
+          (7.54,0,3.25,1.26,1.12)],cream,power=.22,sides=40)
+    box(9.29,0,.75,.26,2.52,.42,steel)
+    box(9.254,0,1.5,.06,1.48,.82,rubber)
+    for i in range(7):
+        box(9.29,0,1.17+i*.1,.032,1.42,.026,chrome)
+    beam((9.2,0,2),(8.88,0,3.03),.031,steel)
+    for i in range(-2,3):
+        oval(8.9,i*.41,3.12,.052,.073,.046,gold)
+    box(7.26,0,3.31,1.03,1.44,.16,chrome)
+    for i in range(-5,6):
+        box(7.26,i*.11,3.399,.74,.043,.025,steel)
+    oval(7.85,-.81,3.31,.115,.115,.13,gold)
+    for side in (-1,1):
+        beam((8.86,side*.7,3.04),(9.12,side*.7,3.03),.036,steel)
+    box(9.04,0,3.04,.29,2.32,.067,steel)
     for s in (-1,1):
-        box(9.3,s*.97,1.15,.14,.48,.24,cream)
-        box(0,s*1.26,1.12,12,.05,.15,gold)
         for x in (-5.3,-4.1,5.2,8.35):
-            for r,c in ((.54,rubber),(.29,concrete)):
-                for a in range(8):
-                    angle = math.pi*a/8
-                    dx,dz = r*.84*math.cos(angle),r*.84*math.sin(angle)
-                    y = s*(1.12 if c==rubber else 1.33)
-                    beam((x-dx,y,.54-dz),(x+dx,y,.54+dz),r*.34,c)
-        box(8.85,s*1.45,2.4,.17,.17,.48,rubber)
+            box(x-.61,s*1.05,.64,.07,.47,.77,rubber)
+            box(x,s*1.03,1.121,1.13,.53,.074,steel)
+        for j in range(7):
+            box(6.77,s*1.27,1.4+j*.052,.53,.03,.027,steel)
+        box(6.1,s*.95,.7,.088,.42,.21,red)
+        box(-6.25,s*.96,1.152,.12,.32,.138,red)
+        box(9.255,s*.95,1.17,.1,.39,.24,chrome)
+        box(9.31,s*.95,1.15,.03,.31,.14,'fff3cf')
+        box(9.31,s*.95,1.27,.03,.31,.055,gold)
+        beam((9.13,s*1.16,2),(8.81,s*1.1,3.04),.06,cream)
+        beam((9.22,s*.22,2.08),(9.16,s*.93,2.26),.018,rubber)
+        for x in (6.44,7.42):
+            box(x,s*1.217,2.51,.093,.098,1.01,cream)
+        for z in (.51,.74,.97):
+            box(7.02,s*1.05,z,1.06,.56,.074,chrome)
+        box(7.68,s*1.273,1.83,.26,.053,.044,rubber)
+        for i in range(12):
+            box(-5.72+i,s*1.286,1.19,.41,.013,.069,red if i%2 else cream)
+        for x in (6.48,7.39,8.94):
+            box(x,s*1.26,1.55,.016,.02,.85,steel)
+        for z in (2.18,2.72):
+            beam((8.72,s*1.18,z),(8.78,s*1.56,z),.024,steel)
+        box(8.8,s*1.57,2.45,.12,.22,.64,rubber)
+        box(8.73,s*1.57,2.45,.02,.2,.57,chrome)
+        box(0,s*1.26,1.12,12,.05,.15,gold)
         box(7.56,s*1.32,1.65,1.9,.08,.19,orange)
         box(6.08,s*1.1,2.1,.17,.17,2.6,steel)
-    finish('Tractor')
+    rounded('Tractor')
+    for s in (-1,1):
+        for profile,color in [
+            ([(-.19,.45),(-.16,.516),(-.12,.54),(.12,.54),(.16,.516),(.19,.45)],rubber),
+            ([(-.20,.303),(-.18,.334),(.18,.334),(.20,.303)],chrome),
+            ([(-.205,.239),(.205,.239)],steel),
+            ([(-.245,.126),(.245,.126)],chrome)]:
+            loft([(0,s*1.04+d,0,r,r) for d,r in profile],color,'y',32)
+        for i in range(10):
+            a = math.tau*i/10
+            x,z = .184*math.cos(a),.184*math.sin(a)
+            loft([(x,s*1.04+d,z,.023,.023) for d in (-.22,.22)],silver,'y',6)
+    rounded('Axle')
 
-    box(0,0,1.11,.32,.5,.62,orange)
-    for h in (1,1.3):
-        box(0,0,h,.34,.51,.06,cream)
-    for side in (-1,1):
-        for x in (-.17,.17):
-            box(x,side*.16,1.2,.03,.05,.44,cream)
-        box(0,side*.14,.85,.36,.25,.13,navy)
-    box(0,0,1.58,.27,.28,.31,'ab7450')
-    box(.13,0,1.6,.04,.3,.09,navy)
-    box(0,0,1.78,.34,.35,.19,gold)
-    box(.06,0,1.7,.46,.38,.05,gold)
-    finish('Worker')
-    box(0,0,-.36,.2,.2,.75,navy)
-    box(.045,0,-.72,.32,.22,.16,rubber)
-    finish('Leg')
-    box(0,0,-.27,.16,.15,.54,navy)
-    box(0,0,-.53,.17,.16,.16,gold)
-    finish('Arm')
+    # Tapered sections follow the garment silhouette. Limb origins are joints.
+    def garment(rows,color):
+        loft([(x,0,z,w,d) for z,x,w,d in rows],color)
+
+    skin, vest, tape = 'a26e50','e46122','d9e1ca'
+    garment([(.78,0,.107,.135),(.85,0,.134,.181),(.99,0,.122,.159)],navy)
+    garment([(.89,0,.146,.18),(.92,0,.15,.186),(.98,0,.14,.174),
+             (1.06,.005,.148,.18),(1.13,.009,.145,.186),(1.27,.014,.157,.214),
+             (1.36,.01,.145,.228),(1.404,.007,.12,.21),(1.465,0,.09,.109)],vest)
+    for z,w,d in ((1.01,.15,.182),(1.105,.154,.19)):
+        garment([(z,.008,w,d),(z+.043,.008,w+.003,d+.004)],tape)
+    for s in (-1,1):
+        for f in (-1,1):
+            beam((f*.114+.01,s*.12,1.14),(f*.126+.01,s*.121,1.346),.017,tape)
+            beam((f*.126+.01,s*.121,1.346),(0,s*.104,1.44),.017,tape)
+        box(.131,s*.079,.967,.04,.086,.083,orange)
+    box(.163,0,1.184,.009,.009,.452,steel)
+    box(.147,-.093,1.275,.047,.069,.125,rubber)
+    box(.15,-.095,1.38,.007,.007,.114,rubber)
+    box(.156,.08,1.29,.018,.06,.085,cream)
+    rounded('Worker')
+    oval(0,0,.015,.071,.07,.106,skin)
+    garment([(.062,.044,.052,.05),(.088,.019,.082,.071),
+             (.148,.006,.098,.083),(.207,0,.103,.087),(.254,0,.083,.07)],skin)
+    oval(-.05,0,.175,.056,.084,.079,'38291f')
+    oval(.101,0,.145,.02,.016,.025,skin)
+    oval(.099,0,.105,.004,.022,.003,'774233')
+    for s in (-1,1):
+        oval(-.012,s*.084,.146,.022,.011,.032,skin)
+        oval(.095,s*.042,.174,.023,.042,.026,glass)
+        beam((.093,s*.066,.185),(-.03,s*.09,.17),.004,rubber)
+    box(.111,0,.177,.01,.04,.01,rubber)
+    garment([(.221,0,.133,.114),(.252,0,.128,.11),(.302,0,.106,.095),
+             (.326,0,.073,.062),(.332,0,.032,.038)],gold)
+    oval(.026,0,.222,.165,.127,.01,gold)
+    garment([(.23,0,.135,.116),(.24,0,.134,.116)],'d78921')
+    for i in (-1,0,1):
+        oval(0,i*.033,.316,.077,.009,.021,gold)
+    rounded('Head')
+    garment([(-.436,.003,.065,.066),(-.397,.005,.082,.082),(-.36,0,.074,.075),
+             (-.32,0,.083,.083),(-.18,0,.097,.085),(-.065,0,.11,.089),(.033,0,.087,.081)],navy)
+    for s in (-1,1):
+        box(0,s*.084,-.19,.108,.021,.12,'304355')
+        box(0,s*.091,-.14,.12,.019,.032,navy)
+    rounded('Thigh')
+    garment([(-.392,0,.069,.069),(-.354,.005,.081,.074),(-.32,0,.072,.067),
+             (-.184,-.009,.082,.074),(-.09,-.008,.083,.08),(-.062,0,.072,.073),
+             (-.032,0,.081,.075),(.018,0,.072,.067)],navy)
+    garment([(-.305,0,.076,.071),(-.27,0,.078,.074)],tape)
+    rounded('Shin')
+    garment([(-.087,.055,.146,.062),(-.061,.055,.146,.062),(-.039,.056,.14,.061)],rubber)
+    garment([(-.058,.054,.143,.062),(-.015,.053,.139,.061),(.014,.026,.105,.061),
+             (.05,0,.075,.061),(.091,0,.072,.06)],'48352a')
+    rounded('Boot')
+    garment([(-.309,0,.052,.05),(-.255,0,.067,.06),(-.15,0,.068,.065),
+             (-.041,0,.079,.069),(.017,0,.067,.058),(.049,0,.038,.036)],navy)
+    garment([(-.176,0,.072,.069),(-.146,0,.071,.069)],tape)
+    rounded('Sleeve')
+    garment([(-.258,0,.04,.041),(-.22,0,.057,.054),(-.185,0,.053,.052),
+             (-.09,0,.067,.063),(-.035,0,.062,.061),(.018,0,.054,.05)],navy)
+    oval(.012,0,-.295,.043,.033,.065,'705037')
+    for i in range(4):
+        oval(.025,(i-1.5)*.016,-.348,.022,.009,.042-.004*abs(i-1),rubber)
+    oval(.047,0,-.297,.024,.026,.044,rubber)
+    rounded('Glove')

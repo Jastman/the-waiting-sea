@@ -7,6 +7,7 @@ import { SkyMesh } from 'three/addons/objects/SkyMesh.js'
 import { createOcean } from './ocean.js'
 import { createTerminal } from './terminal.js'
 import { addBackdrop } from './terrain.js'
+import { loadSurfaces, stencil } from './surfaces.js'
 import SunCalc from 'suncalc'
 import { cloudLayer, rainField } from './clouds.js'
 
@@ -20,28 +21,37 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   renderer.shadowMap.type = T.PCFShadowMap
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(40,1,.4,30000)
-  const [{scene:port},{scene:kit},normal,fleet] = await Promise.all([
+  const [{scene:port},{scene:kit},normal,surfaces,fleet,visits] = await Promise.all([
     new GLTFLoader().loadAsync('./port.glb'),
     new GLTFLoader().loadAsync('./terminal.glb'),
     new T.TextureLoader().loadAsync('./swell.png'),
+    loadSurfaces(),
     fetch('./fleet.json').then(r=>{
       if (!r.ok) throw new Error('Cannot load the ship directory')
       return r.json()
+    }),
+    fetch('./ships.csv').then(r=>{
+      if (!r.ok) throw new Error('Cannot load the offshore waiting records')
+      return r.text()
     }),
   ])
   const plane = port.getObjectByName('Water')
   const ocean = createOcean(renderer,scene,camera,plane.geometry,normal)
   plane.removeFromParent()
   const template = port.children.find(o=>o.name.startsWith('Container_carrier'))
+  surfaces.vessel(template)
   const hulls = ['#14212c','#347b91','#203951','#802f26','#384456','#285360','#34383c']
   const picker = $('#shipPicker')
+  const {portOffsets} = kit.getObjectByName('Shore').userData
   const carriers = fleet.map((v,i)=>{
     picker.add(new Option(v.name,String(i)))
     const ship = template.clone()
     // Metres in the local tangent plane, relative to the first AIS antenna fix.
     ship.position.set((v.lon-fleet[0].lon)*92650,0,(fleet[0].lat-v.lat)*110920)
     ship.rotation.y = T.MathUtils.degToRad(90-v.heading)
+    ship.translateZ(-portOffsets[v.id])
     ship.scale.set(v.length/295,v.beam/42,v.beam/42)
+    for (const side of [-1,1]) stencil(ship,v.name,45,4.7,39,11.2,21.04,side)
     ship.traverse(mesh=>{
       mesh.userData.index = i
       if (mesh.material?.name==='14212c') {
@@ -54,8 +64,9 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   })
   template.removeFromParent()
   port.children.find(o=>o.name.startsWith('Distant_freighters'))?.removeFromParent()
-  const terminal = createTerminal(kit,template)
-  scene.add(terminal.root)
+  port.children.find(o=>o.name.startsWith('Terminal'))?.removeFromParent()
+  const terminal = createTerminal(kit,template,surfaces,fleet[0],visits)
+  scene.add(terminal.site)
   $('#fleetPanel').hidden = false
   $('#fleetPanel details').open = innerWidth>760
   port.traverse(mesh=>{
@@ -81,8 +92,8 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   sun.shadow.autoUpdate = false
   Object.assign(sun.shadow.camera,{left:-210,right:210,top:210,bottom:-210,near:2,far:1300})
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.normalBias = .22
-  sun.shadow.bias = -.00014
+  sun.shadow.normalBias = .09
+  sun.shadow.bias = -.000055
   const ambient = new T.HemisphereLight(0xe1eeff,0x566476)
   scene.fog = new T.FogExp2(0xffceaa,.00037)
   scene.add(port,ocean.mesh,sky,sun,sun.target,ambient)
@@ -113,7 +124,8 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     skyExposure.value.multiplyScalar((.045+.955*daylight)*(1-.6*overcast))
     sky.turbidity.value = 2+overcast*6
     sun.intensity = (2.2+high*2)*daylight*(1-.91*overcast**2)
-    ambient.intensity = .09+daylight*(.83+high*.4)
+    ambient.intensity = .09+daylight*(1.03+high*.49)
+    terminal.weather(wet)
     scene.fog.color.set(0xffbb88).lerp(new T.Color(0xbad9ec),high)
     scene.fog.color.lerp(new T.Color(0x82929e),overcast*.8).multiplyScalar(.05+.95*daylight)
     scene.fog.density = 1.98/Math.max(200,visibility)
@@ -141,14 +153,20 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   function focusTerminal() {
     keys.clear()
     terminal.focus(camera,controls)
+    relight()
+  }
+  function relight() {
+    controls.update()
     const direction = sun.position.clone().sub(sun.target.position)
     sun.target.position.copy(controls.target)
     sun.position.copy(sun.target.position).add(direction)
     sun.shadow.needsUpdate = true
     canvas.focus()
   }
+  terminal.traffic.bind(camera,controls,relight)
   function switchTerminal(enabled) {
     terminal.root.visible = enabled
+    terminal.traffic.group.visible = enabled && !$('#watch').hidden
     showFleet()
     $('#fleetPanel').hidden = enabled
     $('#terminalPanel').hidden = !enabled
@@ -162,7 +180,11 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   $('#enterTerminal').onclick = ()=>switchTerminal(true)
   $('#leaveTerminal').onclick = ()=>switchTerminal(false)
   $('#terminalView').onchange = focusTerminal
-  const framingDistance = ()=>fleet[active].length*Math.max(harbor?1.56:1.32,(innerWidth>760?2.12:1.7)/camera.aspect)
+  const framingDistance = ()=>{
+    const available = !harbor && innerWidth>760?1-$('#fleetPanel').offsetWidth/innerWidth:1
+    const width = harbor && innerWidth>760?2.12:1.7/available
+    return fleet[active].length*Math.max(harbor?1.56:1.32,width/camera.aspect)
+  }
   const reset = ()=>{
     if (terminal.root.visible) return focusTerminal()
     keys.clear()
@@ -213,9 +235,12 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   const press = new T.Vector2()
   canvas.addEventListener('pointerdown',e=>press.set(e.clientX,e.clientY))
   canvas.addEventListener('click',e=>{
-    if (terminal.root.visible) return
     if (press.distanceTo(new T.Vector2(e.clientX,e.clientY))>5) return
     raycaster.setFromCamera(new T.Vector2(e.clientX/canvas.clientWidth*2-1,1-e.clientY/canvas.clientHeight*2),camera)
+    if (terminal.root.visible) {
+      if (terminal.traffic.group.visible) terminal.traffic.pick(raycaster)
+      return
+    }
     const hit = raycaster.intersectObjects(carriers.filter(ship=>ship.visible))[0]
     if (hit) {
       if (harbor) return $('#inspect').click()
@@ -243,6 +268,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     if (!e.ctrlKey && !e.metaKey && ['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft'].includes(e.code)) {
       e.preventDefault()
       keys.add(e.code)
+      if (terminal.traffic.group.visible) terminal.traffic.release()
     }
   })
   window.addEventListener('keyup',e=>keys.delete(e.code))
@@ -260,9 +286,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     controls.target.add(delta)
     camera.position.add(delta)
     controls.update()
-    const ashore = terminal.root.visible && Math.abs(camera.position.x)<300 &&
-      camera.position.z<=0 && camera.position.z>=-290
-    camera.position.y = Math.max(ashore?4.65:2.5,camera.position.y)
+    camera.position.y = Math.max(4.65,camera.position.y)
     controls.target.y = Math.max(1,controls.target.y)
   }
   const post = new T.PostProcessing(renderer)
@@ -284,8 +308,9 @@ export async function createFlight(canvas,onSelect,locate,notify) {
       controls.maxDistance = Math.max(1600,distance*1.25)
       camera.position.sub(controls.target).multiplyScalar(distance/previousDistance).add(controls.target)
       camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,innerWidth>760?-.14*canvas.clientWidth:0,-.06*canvas.clientHeight,canvas.clientWidth,canvas.clientHeight)
-    } else if (innerWidth>760 && !terminal.root.visible && $('#fleetPanel details').open) {
-      camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,125,0,canvas.clientWidth,canvas.clientHeight)
+    } else if (innerWidth>760) {
+      const panel = terminal.root.visible?$('#terminalPanel'):$('#fleetPanel')
+      camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,panel.offsetWidth/2,0,canvas.clientWidth,canvas.clientHeight)
     } else camera.clearViewOffset()
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.25)*resolution)
@@ -301,7 +326,8 @@ export async function createFlight(canvas,onSelect,locate,notify) {
       keys.clear()
       return
     }
-    const weatherDt = previous ? Math.min(2,(now-previous)/1000) : 0
+    const elapsed = previous ? (now-previous)/1000 : 0
+    const weatherDt = Math.min(2,elapsed)
     const dt = Math.min(.1,weatherDt)
     slowFrames = dt>.06 ? slowFrames+1 : 0
     if (slowFrames===5 && resolution>.8) {
@@ -312,12 +338,19 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     previous = now
     move(dt)
     if (terminal.root.visible) {
-      terminal.update(weatherDt)
+      terminal.update(terminal.traffic.group.visible?elapsed:weatherDt)
+      if (terminal.traffic.group.visible) {
+        terminal.traffic.follow(camera,controls)
+        forward.subVectors(controls.target,sun.target.position)
+        sun.position.add(forward)
+        sun.target.position.copy(controls.target)
+      }
       sun.shadow.needsUpdate = true
     }
+    sky.position.copy(camera.position)
     clouds.offset.value.addScaledVector(wind,weatherDt)
     rain(camera.position,wind,rainfall,weatherDt)
-    ocean.update(camera.position,weatherDt)
+    ocean.update(camera.position,weatherDt,terminal.traffic.group.visible?terminal.traffic.sailing:[])
     shutter.value = dt && blur.checked ? Math.min(.42,.006/dt) : 0
     post.render()
     if (harbor) {

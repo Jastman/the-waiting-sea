@@ -23,7 +23,7 @@ test('the terminal can be explored, paused and scrubbed separately from AIS',asy
   await page.waitForFunction(()=>Number(document.querySelector('#shiftTime').value)>0)
   await page.click('#shiftPlay')
   for (const [view,value,phase] of [
-    ['overview',36,'Alongside'],['crane',66,'Crossing the quay'],
+    ['basin',12,'Inbound approach'],['overview',36,'Alongside'],['crane',66,'Crossing the quay'],
     ['truck',92,'Releasing cargo'],['crew',105,'Trucks outbound'],['yard',120,'Vessel departure'],
   ]) {
     await page.evaluate(([view,value])=>{
@@ -44,6 +44,21 @@ test('the terminal can be explored, paused and scrubbed separately from AIS',asy
     }
     assert.equal(Number(await page.inputValue('#shiftTime')),value)
   }
+  await page.click('#watchToggle')
+  assert.equal(await page.inputValue('#shiftSpeed'),'1')
+  await page.selectOption('#watchShip',{label:'Main Channel 2 · Angels Gate'})
+  await page.selectOption('#watchView','bridge')
+  await page.waitForFunction(()=>document.querySelector('#watchStatus').textContent.includes('Main Channel 2'))
+  const paused = await page.textContent('#watchStatus')
+  await page.click('#shiftPlay')
+  await page.waitForFunction(old=>document.querySelector('#watchStatus').textContent!==old,paused)
+  await page.click('#shiftPlay')
+  await page.selectOption('#watchShip',{label:'V093 · Tanker'})
+  await page.waitForFunction(()=>document.querySelector('#watchStatus').textContent.includes('Waiting'))
+  await page.selectOption('#watchBerth',{index:1})
+  assert.equal(await page.inputValue('#watchView'),'free')
+  await page.click('#watchToggle')
+  assert.equal(await page.inputValue('#shiftTime'),'120')
   await page.click('#leaveTerminal')
   assert.ok(await page.isVisible('#fleetPanel'))
   assert.equal(await page.textContent('#shipPicker option:checked'),'MSC ISTANBUL')

@@ -122,7 +122,7 @@ export async function createBay(notify,onSelect,setViews) {
       if (enabled && !imagery) {
         const {accessToken} = await ionConfig()
         if (!accessToken) {
-          if (!auto) notify(new Error('Add an ion token for Google Maps Satellite (3830182) in Data & sources.'))
+          if (!auto) notify(new Error('Google Maps Satellite is not enabled on this deployment.'))
           return
         }
         const provider = await C.IonImageryProvider.fromAssetId(3830182,{accessToken})
@@ -152,7 +152,7 @@ export async function createBay(notify,onSelect,setViews) {
       if (!cloud) {
         const {assetId,accessToken} = await read('ion-config.json')
         if (!Number.isSafeInteger(assetId) || assetId<1 || !accessToken) {
-          notify(new Error('Upload the supplied LAS as a point cloud in Cesium ion, then set the asset ID and restricted public token in ion-config.json. See README.'))
+          notify(new Error('The all-day point cloud is not enabled on this deployment. Hourly AIS tracks remain available.'))
           return
         }
         $('#ion').textContent = 'Connecting to ion…'
@@ -403,5 +403,64 @@ export async function createBay(notify,onSelect,setViews) {
     data.show = entities.show = false
     if (cloud) cloud.show = false
   }})
-  return {update,hours,metrics,locate,lab,flat:()=>perspective(false)}
+  const scanPanel = $('#scanPanel')
+  const scanView = $('#scanView')
+  const places = [
+    [-118.235,33.741,16000],[-118.2386055,33.752691,1200],
+    [-118.2537638,33.7195637,2600],[-118.2573905,33.7360251,2300],
+    [-118.2025256,33.7571899,1900],[-118.2110615,33.7657945,2200],
+    [-118.22116,33.765,1400],
+  ]
+  let scan, generation = 0
+  scanView.onchange = ()=>{
+    const [lon,lat,range] = places[scanView.selectedIndex]
+    camera.lookAt(pos(lon,lat),new C.HeadingPitchRange(.24,-.65,range))
+    camera.lookAtTransform(C.Matrix4.IDENTITY)
+    scene.requestRender()
+  }
+  function closeScan() {
+    if (scanPanel.hidden) return
+    generation++
+    scanPanel.hidden = true
+    if (scan) scene.primitives.remove(scan)
+    scan = undefined
+    scene.globe.show = entities.show = data.show = true
+    controls.minimumZoomDistance = 1500
+    scene.morphTo2D(0)
+    setViews(true)
+    reset()
+    syncImagery()
+  }
+  async function openScan() {
+    const id = ++generation
+    scanPanel.hidden = false
+    setViews(false)
+    entities.show = data.show = false
+    scene.morphTo3D(0)
+    controls.minimumZoomDistance = 2
+    scanView.selectedIndex = 0
+    scanView.onchange()
+    try {
+      const {accessToken} = await ionConfig()
+      const resource = await C.IonResource.fromAssetId(2275207,{accessToken})
+      if (id!==generation) return
+      const tiles = await C.Cesium3DTileset.fromUrl(resource,{
+        maximumScreenSpaceError:innerWidth<=760?10:5,enableCollision:true,
+        cacheBytes:256*1024*1024,maximumCacheOverflowBytes:128*1024*1024,
+        showCreditsOnScreen:true,
+      })
+      if (id!==generation) return tiles.destroy()
+      scan = scene.primitives.add(tiles)
+      scene.globe.show = false
+      tiles.tileFailed.addEventListener(()=>{
+        if (id===generation) notify(new Error('Some 3D imagery tiles are unavailable. Check ion access and coverage.'))
+      })
+      scene.requestRender()
+    } catch {
+      if (id!==generation) return
+      closeScan()
+      notify(new Error('Could not open Google Photorealistic 3D Tiles. Check ion asset 2275207.'))
+    }
+  }
+  return {update,hours,metrics,locate,lab,openScan,closeScan,flat:()=>perspective(false)}
 }

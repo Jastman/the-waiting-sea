@@ -10,7 +10,6 @@ body { margin:0; background:#101c24; color:var(--paper); font:500 15px 'Manrope 
 #harbor,#map,#shade,main { position:fixed; inset:0 }
 #harbor { background:url('/harbor.webp') 50% 50%/cover }
 .intro small {display:block;margin-top:16px;font-size:10px;color:var(--amber)}
-#fleetPanel>label {display:block;font-size:12px;margin:9px 0;cursor:pointer}
 [data-mode=map] #terrainCredits {display:none}
 #shade { pointer-events:none; background:linear-gradient(90deg,rgba(6,18,28,.73),rgba(7,19,28,.42) 25%,transparent 53%),linear-gradient(#0b162966,transparent 26%,transparent 53%,#07161ecf 97%) }
 main {pointer-events:none}
@@ -110,15 +109,41 @@ aside button,dialog form button {height:42px;min-width:42px;border-radius:13px;f
 dialog {width:min(620px,92vw);padding:44px;color:inherit;border-radius:22px;max-height:90dvh}
 dialog::backdrop {background:#05121db5;backdrop-filter:blur(8px)}
 dialog form {position:absolute;top:18px;right:18px;z-index:1}
-#ionSetup {position:static;display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0 22px;font-size:12px}
-#ionSetup input {display:block;padding:8px;background:#142c37;border:1px solid #fff4;border-radius:7px;width:150px;margin-top:6px}
-#ionSetup button {color:var(--amber);height:34px}
 #terrainCredits {position:fixed;bottom:4px;right:12px;font:10px var(--mono);pointer-events:auto;max-width:85vw;background:#081720bb}
 dialog h2 {font-size:54px}
 dialog p,table {font-size:14px}
 table {width:100%;border-collapse:collapse;margin:22px 0}
 th,td {padding:8px 0;text-align:left;border-bottom:1px solid #fff2}
 a {color:var(--amber)}
+#sources {
+  --gutter:clamp(16px,5vw,36px);
+  width:min(660px,94vw);max-width:none;padding:0 var(--gutter) var(--gutter);
+  background:#0d1e28f7;overscroll-behavior:contain;scroll-padding-block:110px 16px;
+  scrollbar-color:#637984 transparent;box-shadow:0 24px 80px #0006
+}
+.sourceHeading {position:sticky;top:0;background:#0d1e28;margin-inline:calc(-1 * var(--gutter));padding:20px 64px 18px var(--gutter);border-bottom:1px solid #fff2}
+#sourcesTitle {font-size:clamp(32px,7vw,48px);margin:7px 0 0;line-height:1}
+#sources form {top:50%;right:16px;transform:translateY(-50%)}
+#sources form button {background:#ffffff0d;border:1px solid #fff4;border-radius:50%;width:44px;height:44px}
+#sources form button:hover {background:var(--paper);color:#10222c}
+#sources form svg {width:21px;height:21px}
+#sources p {font-size:14px;line-height:1.75;color:#dbe5e9;margin-top:14px}
+#sources h3 {font-size:17px;letter-spacing:-.02em;margin:26px 0 0;border-top:1px solid #fff2;padding-top:22px}
+#sources a {text-underline-offset:3px}
+#sources a:hover {color:var(--paper)}
+.reportLink {display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:#ffac6814;border:1px solid #ffac6859;font-weight:700;text-decoration:none}
+#sources table {font-variant-numeric:tabular-nums;margin:18px 0}
+#sources th {color:#a6dbdc;font:12px var(--mono)}
+#sources :is(td,th) {padding:0 4px;height:44px}
+#sources :is(td,th):is(:nth-child(2),:nth-child(3)) {text-align:center}
+#sources :is(td,th):last-child {text-align:right}
+#sources td a {display:inline-block;padding:12px 0}
+@media(max-width:480px){
+  #sources :is(td,th) {font-size:12px;padding-inline:2px}
+  #sources th {font-family:inherit}
+  #sources td:last-child {width:35%}
+  .reportLink {font-size:13px}
+}
 #vessel {width:min(1080px,94vw);background:radial-gradient(#435768,#101c26 85%);overflow:hidden}
 #vessel canvas {display:block;width:100%;height:48vh;cursor:grab}
 #vessel p {text-align:center}
@@ -164,47 +189,85 @@ body:not([data-mode=map]) #port {display:block;position:fixed;inset:0;width:100%
 [data-mode=harbor] #port:not(.ready) {opacity:0}
 @media(max-width:760px),(max-height:700px){.intro small{display:none}}
 [data-mode=flight] #shade{background:linear-gradient(#07161ebd,transparent 22%,transparent 70%,#07161ed9)}
-[data-mode=flight] #pilot {display:grid;gap:14px;position:absolute;bottom:4vh;left:var(--pad);right:var(--pad);justify-items:center;text-align:center;font-size:13px;text-shadow:0 1px 6px #000}
+[data-mode=flight] #pilot {display:grid;gap:12px;position:absolute;inset:max(94px,12vh) var(--pad) 4vh;grid-template-rows:minmax(0,1fr) auto auto auto;justify-items:center;text-align:center;font-size:13px;text-shadow:0 1px 6px #000}
+#flightStatus {grid-row:2}
 #pilot small {display:block;font-size:10px}
 #weatherPanel {position:fixed;right:var(--pad);top:82px;display:grid;gap:9px;width:min(320px,90vw);text-align:left;background:#101d25fa;border:1px solid #fff4;padding:15px;border-radius:14px;pointer-events:auto;z-index:4;box-shadow:0 18px 48px #03101955}
 #weatherPanel small {display:block;color:var(--amber)}
 #weatherPanel select {background:#162732;color:var(--paper);font:600 13px 'Manrope Variable',sans-serif;border:none;padding:5px}
 #conditions,#weatherPanel a {font:11px/1.5 var(--mono)}
 #weatherPanel a {font-size:10px}
-#fleetPanel {position:fixed;right:var(--pad);top:max(110px,13vh);width:255px;max-height:53vh;overflow:auto;padding:12px;color:var(--paper);background:#101d25e6;border:1px solid #fff4;border-radius:14px;text-align:left;pointer-events:auto}
-.fleetRow {display:flex;align-items:center;gap:5px}
-#enterTerminal,#leaveTerminal {color:var(--amber);font-size:12px}
-#enterTerminal {width:100%;justify-content:space-between;padding:0 0 10px;margin-bottom:8px;border-bottom:1px solid #fff3}
-#enterTerminal span {font:10px var(--mono)}
-#terminalPanel {position:fixed;right:var(--pad);top:max(110px,13vh);padding:14px;width:264px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);background:#101d25e8;border:1px solid #fff4;border-radius:14px;pointer-events:auto;text-align:left;max-height:51vh;overflow:auto}
-#terminalPanel small {color:var(--amber);font:10px var(--mono);text-transform:uppercase;letter-spacing:1px}
-#leaveTerminal {justify-self:start}
-#taskPhase {font-size:15px;font-weight:650}
-.hoists {display:flex;justify-content:space-between;font:10px var(--mono);color:var(--amber)}
-.hoists output {display:block;color:var(--paper);margin-top:4px}
-#terminalPanel select {background:#203540;border:0;padding:6px;color:var(--paper);font:inherit;min-width:0}
-.shiftControls {display:flex;gap:7px;align-items:center;justify-content:space-between;font-size:11px}
-#shiftPlay {min-width:35px}
-#shiftTime {flex:1;min-width:0;accent-color:var(--amber)}
-.fleetRow button {width:26px;height:32px;font-size:24px;color:var(--amber)}
-#shipPicker {min-width:0;flex:1;border:none;background:#162732;color:inherit;padding:7px 2px;font:650 13px 'Manrope Variable',sans-serif}
-#fleetPanel summary {color:var(--amber);font:11px var(--mono);cursor:pointer;margin-top:9px}
-#shipDescription {font-size:12px;margin-top:10px}
-#dimensions {display:flex;justify-content:space-between;gap:6px;border-block:1px solid #fff3;padding:10px 0}
-#dimensions dt {font:10px var(--mono);text-transform:uppercase;color:#bcced5}
-#dimensions dd {margin:4px 0 0}
-#shipFix {font:11px/1.6 var(--mono);color:#c7d8df;white-space:pre-line}
-#locateShip,#replayShip {color:var(--amber);font-size:12px;margin-top:12px}
+#fleetPanel,#terminalPanel {
+  --inset:14px;--target:40px;
+  grid-area:1/1;place-self:start end;width:min(304px,100%);max-height:100%;min-height:0;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#607882 transparent;
+  padding:var(--inset);border:1px solid #fff3;border-radius:18px;
+  background:linear-gradient(145deg,#162d39f5,#091822f5);backdrop-filter:blur(16px);
+  box-shadow:0 12px 34px #03101940;text-shadow:none;text-align:left;pointer-events:auto
+}
+:is(#fleetPanel,#terminalPanel) :is(button,select) {
+  min-height:var(--target);min-width:0;padding:6px 9px;cursor:pointer;
+  border-radius:10px;background:#ffffff0a;border:1px solid #ffffff38;
+  color:var(--paper);font:650 13px/1.35 'Manrope Variable',sans-serif
+}
+:is(#fleetPanel,#terminalPanel) select {background:#203945;text-overflow:ellipsis}
+:is(#fleetPanel,#terminalPanel) :is(button,select):hover {background:#2d4956;border-color:#a6dbdc}
+:is(#fleetPanel,#terminalPanel) :focus-visible {outline:2px solid var(--amber);outline-offset:2px}
+#pilot :is(#enterTerminal,#watchToggle,#shiftPlay) {background:var(--amber);border-color:transparent;color:#15232b;font-weight:800}
+#pilot :is(#enterTerminal,#watchToggle,#shiftPlay):hover {background:#ffd0a5}
+#pilot #enterTerminal {width:100%;justify-content:space-between;padding-inline:14px;margin-bottom:12px}
+#enterTerminal span {font:12px var(--mono)}
+.fleetRow,.shiftControls,.panelLinks {display:flex;align-items:stretch;gap:6px}
+#fleetPanel .fleetRow button {width:var(--target);font-size:25px;line-height:1;color:var(--amber)}
+#shipPicker,.panelLinks button {flex:1}
+#pilot .panelLinks button {color:#addfe0;font-size:12px;padding-inline:5px}
+#fleetPanel>label,#fleetPanel summary {min-height:var(--target);line-height:var(--target);cursor:pointer}
+#fleetPanel>label {display:flex;align-items:center;gap:9px}
+#neighbors {margin:0;width:17px;height:17px;accent-color:var(--amber);cursor:pointer}
+#fleetPanel summary {color:var(--amber);font-size:13px;font-weight:700;border-top:1px solid #fff2}
+#fleetPanel summary:hover {color:var(--paper)}
+#shipDescription {font-size:13px;color:#dbe6eb;line-height:1.55}
+#dimensions,.hoists {display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#dimensions {margin:12px 0;border-block:1px solid #fff2;padding:10px 0}
+#dimensions dt,.hoists span {font:11px var(--mono);text-transform:uppercase;color:#a6dbdc;letter-spacing:.6px}
+#dimensions dd {margin:4px 0 0;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+#shipFix {font:12px/1.6 var(--mono);color:#c7d8df;white-space:pre-line;margin-bottom:12px}
+#terminalPanel {display:grid;gap:9px;grid-template-columns:minmax(0,1fr);padding-block:5px 0;scroll-padding-bottom:72px}
+#terminalPanel small {font:11px/1.45 var(--mono);text-transform:uppercase;letter-spacing:.6px}
+#terminalPanel>small {color:var(--amber);margin-top:5px}
+#terminalPanel #leaveTerminal {justify-self:start;background:none;border-color:transparent;padding-inline:4px;color:#c7d8df}
+#terminalPanel #leaveTerminal:hover {color:var(--amber)}
+.transfer {background:#06151d66;border-radius:10px;padding:10px}
+#taskPhase {display:block;margin:3px 0 10px;font-size:16px;font-weight:700}
+.hoists {border-top:1px solid #fff2;padding-top:9px}
+.hoists output {display:block;color:var(--paper);margin-top:3px;text-transform:none;letter-spacing:0;font:600 12px 'Manrope Variable',sans-serif}
+#watch {display:grid;gap:8px;min-width:0}
+#watchStatus {font:13px/1.55 var(--mono);min-height:3.1em;color:#adedef}
+#watch small:last-child {font-size:10px}
+#terminalPanel:has(#watch:not([hidden])) #watchToggle {background:#ffac6814;border-color:#ffac6859;color:var(--amber)}
+#terminalPanel:has(#watch:not([hidden])) #watchToggle:hover {background:#ffac682b}
+#phaseJumps button {flex:auto;font-size:12px;padding-inline:5px}
+.playback {position:sticky;bottom:0;align-items:center;background:#0e202b;border-top:1px solid #fff3;margin-inline:calc(-1 * var(--inset));padding:10px var(--inset)}
+#terminalPanel #shiftPlay {min-width:65px}
+#shiftTime {flex:1;min-width:0;accent-color:var(--amber);height:var(--target);margin:0;cursor:pointer}
+#shiftTime[hidden]+#shiftSpeed {flex:1}
+#shiftPlay:has(+ [hidden]) {flex:2}
+#scanPanel {position:absolute;top:max(124px,14vh);left:var(--pad);width:min(300px,85vw);padding:14px;display:grid;gap:12px;background:#101d25ed;border:1px solid #fff4;border-radius:14px;pointer-events:auto}
+#scanPanel select {min-width:0;background:#203540;color:var(--paper);padding:7px}
+#scanPanel button {color:var(--amber);font-size:12px}
+body:has(#scanPanel:not([hidden])) :is(#layers,aside,footer,#mapnote,#stats,#weatherToggle,#shade) {display:none}
+@media(pointer:coarse),(max-width:760px){
+  #fleetPanel,#terminalPanel {--target:44px;--inset:10px}
+}
 @media(max-width:760px){
-  #terminalPanel {top:120px;right:12px;width:min(264px,65vw);padding:9px;gap:6px}
-  #enterTerminal span {display:none}
-  #enterTerminal {font-size:11px;padding-bottom:5px;margin-bottom:3px}
-  #fleetPanel {top:120px;right:12px;width:53vw;padding:6px;max-height:46vh}
+  [data-mode=flight] #pilot {inset:120px 12px max(14px,env(safe-area-inset-bottom));gap:8px}
+  #fleetPanel,#terminalPanel {width:min(288px,100%);max-height:min(100%,42dvh)}
+  #terminalPanel {gap:6px}
+  #fleetPanel:not(:has(details[open])) {padding-bottom:0}
+  #pilot #enterTerminal {margin-bottom:7px}
   #weatherPanel {max-height:45vh;overflow:auto}
   #weatherPanel select {min-width:0;width:100%}
   #conditions,#weatherPanel a {font-size:9px}
-  #shipPicker,#fleetPanel summary,#dimensions {font-size:10px}
-  .fleetRow button {width:19px}
 }
 @media(max-width:760px){#weatherPanel{top:112px}#flightStatus{font-size:11px}#views button{padding-inline:8px}}
 #flightTools {pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;padding:14px 18px;border:1px solid #fff4;background:#101d25cc;border-radius:16px}
@@ -213,7 +276,7 @@ body:not([data-mode=map]) #port {display:block;position:fixed;inset:0;width:100%
 #flightTools output {font:12px var(--mono)}
 #audio[aria-pressed=true],#ion[aria-pressed=true] {color:var(--amber)}
 #ion {background:#0c1a22ed;border:1px solid #fff4;border-radius:10px;padding:9px;margin-top:6px;font-size:12px}
-#openLab,#toLab {background:#10252eeb;border:1px solid #fff4;color:var(--amber);padding:10px;border-radius:10px;font-size:12px;margin-top:7px}
+#openLab {background:#10252eeb;border:1px solid #fff4;color:var(--amber);padding:10px;border-radius:10px;font-size:12px;margin-top:7px}
 body:has(#lab:not([hidden])) :is(#layers,aside,footer,#mapnote,#stats) {display:none}
 #labPanel,#voyageBar {position:absolute;background:#091b26eb;border:1px solid #fff3;border-radius:16px;padding:16px;pointer-events:auto;display:grid;gap:11px;font-size:12px;backdrop-filter:blur(14px)}
 #labPanel {left:var(--pad);top:max(94px,12vh);bottom:4vh;width:300px;align-content:start;overflow:auto;grid-template-columns:minmax(0,1fr)}
@@ -246,3 +309,24 @@ body:has(#lab:not([hidden])) :is(#layers,aside,footer,#mapnote,#stats) {display:
 @media(max-width:850px){.tools{gap:14px}#expand{padding-left:12px}}
 @media(max-width:360px){nav button svg{display:none}}
 @media(max-width:490px){nav button{font-size:11px;padding:8px;gap:5px}.tools{gap:14px}#expand{padding-left:12px}#flightTools{gap:10px;padding:10px}#flightTools input[type=range]{width:100px}}
+@media(max-height:540px) and (min-width:460px){
+  [data-mode=flight] #pilot {grid-template-columns:minmax(0,1fr) 288px;inset-block-end:12px;gap:4px 12px}
+  #fleetPanel,#terminalPanel {grid-area:1/2/5;max-height:100%}
+  #flightTools {grid-row:3;gap:8px;padding:8px}
+  #pilot>small {grid-row:4}
+  #flightStatus {font-size:11px}
+}
+@media(max-height:540px) and (min-width:460px) and (max-width:539px){
+  [data-mode=flight] #pilot {grid-template-columns:minmax(0,1fr) 256px}
+  #flightTools {font-size:12px;gap:6px;padding:6px}
+  #flightTools input[type=range] {width:62px}
+  #flightTools label {gap:4px}
+  #flightStatus {max-height:2.8em;overflow:auto;pointer-events:auto}
+}
+@media(max-height:540px) and (max-width:459px){
+  [data-mode=flight] #pilot {gap:4px;inset-block-end:6px}
+  #fleetPanel,#terminalPanel {max-height:100%}
+  #flightTools {gap:6px 10px;padding:6px}
+  #flightStatus {max-height:2.8em;overflow:auto;pointer-events:auto}
+  .playback {padding-block:4px}
+}

@@ -54,6 +54,7 @@ test('voyage lab connects all five studies, local grids, playback and the briefi
   await page.selectOption('#labCamera','under')
   await shot('under')
   await page.click('#bathy')
+  await page.waitForSelector('#error:visible')
   assert.match(await page.textContent('#error'),/2426648/)
   await page.click('#error')
   const baseline = await page.textContent('#labResult')

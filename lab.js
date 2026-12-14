@@ -384,7 +384,7 @@ export async function createLab({C,viewer,read,notify,byHour,fixes,fleet,hide,re
     try {
       if (!terrain) {
         const {accessToken} = await read('ion-config.json')
-        if (!accessToken) throw new Error('World Bathymetry requires a restricted ion token with access to asset 2426648 in ion-config.json.')
+        if (!accessToken) throw new Error('World Bathymetry (2426648) is not enabled on this deployment.')
         const resource = await C.IonResource.fromAssetId(2426648,{accessToken})
         terrain = await C.CesiumTerrainProvider.fromUrl(resource,{requestVertexNormals:true})
         terrain.errorEvent.addEventListener(()=>{

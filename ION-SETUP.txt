@@ -11,21 +11,25 @@ Only one file needs uploading to https://ion.cesium.com/
    upload copies. Check the provider terms and your account's entitlement.
        1        Cesium World Terrain (land backdrop only)
        3830182  Google Maps Satellite (2D)
+       2275207  Google Photorealistic 3D Tiles (port imagery)
        2426648  Cesium World Bathymetry (Voyage lab)
 
 3. Create ONE public browser token with assets:read restricted to the
-   three IDs above and your new point cloud ID. Restrict allowed origins
+   four IDs above and your new point cloud ID. Restrict allowed origins
    to your deployed site and any local test URL you intend to use.
    Do not share account, upload, management or write credentials.
 
-4. In the app: Data & sources > Connect Cesium ion. Enter the public read
-   token and your point cloud ID. Connect reloads the page. Clear removes
-   the tab-specific override. For a site-wide default, edit ion-config.json
-   in the deployed site (public/ion-config.json for source builds):
-   {"assetId":1234567,"accessToken":"YOUR_RESTRICTED_PUBLIC_BROWSER_TOKEN"}
-   Replace 1234567. This file is publicly readable; do not commit secrets.
+4. GitHub repository > Settings > Secrets and variables > Actions:
+   add the restricted browser token as secret CESIUM_ION_PUBLIC_TOKEN.
+   Set the optional repository variable CESIUM_AIS_ASSET_ID to the LAS ID.
+   In Settings > Pages select GitHub Actions. Run Publish Soundings again
+   after changing either value. A prebuilt gh-pages branch cannot read secrets.
+   GitHub keeps the secret out of source control. The browser receives the
+   token in the public deployment artifact. NEVER supply a private key.
+   Keeping a credential private at runtime requires a server, not static Pages.
 
 5. Explore > 3D: inland terrain replaces the Blender ranges after loading.
+   Explore > 3D > Port operations > Port imagery: full 3D capture where available.
    Explore > 2D: Satellite is enabled automatically with a token.
    Explore > 2D > Jan 2024 AIS tracks > Extrude data > Stream all-day ion cloud.
    Explore > 2D > Voyage lab > World bathymetry: regional terrain only.

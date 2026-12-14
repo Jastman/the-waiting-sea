@@ -1,13 +1,13 @@
-# Port of Long Beach
+# Port of LA
 
 Explore San Pedro Bay through historical ship traffic, a CesiumJS voyage
 replay and a working container terminal rendered with Three.js and WebGPU.
 
 **Watch the [40-second trailer with sound](https://jastman.github.io/the-waiting-sea/report.html#trailer)** · 720p, 30 fps
 
-The working-port cut follows the bridge wing, foredeck, spreader, crane
-trolley and truck transfer. Its 1,200 frames are rendered directly from
-the simulation, not interpolated between stills.
+The cut follows EVER LOVELY, TARBET SPIRIT, MSC ISTANBUL and NYK OCEANUS
+alongside simulated bridge, crane and truck operations at Pier T. It uses
+native-rate captures and an animated AIS chart, not frame interpolation.
 
 [Download the MP4](https://raw.githubusercontent.com/Jastman/the-waiting-sea/main/public/The-Waiting-Sea.mp4) · [Cesium ion setup](ION-SETUP.txt)
 
@@ -25,7 +25,7 @@ instead of `dist`. `report.html` is the accompanying public field report.
 For the prebuilt site, select **Settings → Pages → Deploy from a branch**
 and save `gh-pages` with `/(root)`. The trailer player is at `report.html#trailer`.
 
-For ion-enabled deployment, select GitHub Actions and run **Publish Soundings**
+For ion-enabled deployment, select GitHub Actions and run **Publish Port of LA**
 from a branch allowed by the `github-pages` environment. `main` builds from
 source. To deploy the prebuilt `gh-pages` branch, include the same workflow
 and copy `configure-pages.js` to `.github/configure-pages.js` on that branch.
@@ -45,7 +45,7 @@ with `index.html` at the root. Do not publish the source directory.
 
 ## Explore
 
-Choose **Explore**, then **2D** for a top-down Cesium chart of the seven
+Choose **Explore**, then **2D** for a top-down Cesium chart of the eleven
 ships. Select a heading-oriented ship icon or choose its name. **3D**
 returns to the Blender model for the selected ship. Within Voyage lab the
 same switch changes the replay camera without changing the timestamp.
@@ -57,28 +57,31 @@ The register's deck plan is schematic: length and beam scale to the
 reported dimensions, not to surveyed container positions.
 
 Harbor and Explore share an interactive 3D scene. A Blender still covers
-initial loading. Harbor frames one vessel alongside the October counts;
-the model does not represent the position of a ship in the 2021 queue.
+initial loading. Harbor opens on EVER LOVELY departing Los Angeles on
+January 1, 2024 UTC. Use the arrows for three more recorded passages or
+**Offshore queue** for the separate 55-ship simulation. The 2021 counts
+remain available under Explore → 2D → Port reports.
 Drag to orbit, use the wheel to zoom or right-drag to pan. WASD translates,
 Q/E descends/ascends and Shift accelerates. On touch, use a two-finger pan
 or pinch. Face sun aligns the view with the solar azimuth. The slider changes
-local time on the October date selected in Harbor. SunCalc drives the sky,
+local time on the independent October lighting date. SunCalc drives the sky,
 directional light, shadows and water highlights at 33.675 N, 118.21 W.
 Weather drives light intensity and cloud shapes. The velocity-buffer
 blur starts disabled when the device requests reduced motion.
 
-Choose one of seven cargo ships by name or use the previous and next buttons.
-Turn on **Show nearby AIS ships** to see the other six vessels at their
-reported locations and click one to focus it. The ship card lists reported
-dimensions, first speed and heading, coordinates, and a summary of the day.
-Locate in 2D zooms to the ship's first fix.
-The fleet uses the first five minutes of January 1, 2024 UTC; the weather
-controls operate independently. Each vessel uses the shared Blender hull
-scaled to its AIS length and beam with its reported heading. Hull paint,
+Choose one of eight container ships or three tankers. **At anchor** selects
+TARBET SPIRIT. Nearby ships share the same UTC playback time. Position,
+heading and speed interpolate between fixes up to five minutes apart;
+the window menu jumps across gaps without fabricating a voyage.
+Locate in 2D zooms to the current replay position.
+`archive.py` extracts `voyages.json` and `fleet.json` from the January AIS
+archive. Blender variants include an aft bridge, a split bridge and funnel
+(`SPLIT_BRIDGE=1 python model.py`), and a tanker with deck piping.
+Names, length, beam and heading come from AIS. Hull paint,
 container layout and equipment positions are modeled. The map and ship
 cards retain the AIS antenna coordinates. Where a centered hull would
 overlap land, the 3D model moves sideways by the smallest whole-metre
-offset that clears the quay by 1.5 m (6–12 m for three of seven vessels).
+offset that clears the quay by 1.5 m (6–12 m for three vessels).
 
 ### Port operations
 
@@ -88,6 +91,11 @@ Choose a vessel to follow, ride the bridge or bow, or fly to any of the
 296 NOAA berth entries. WASD detaches the camera. The clock defaults to
 1×; pause or accelerate without changing the schedule. Reduced-motion
 users can press Play. **Short port call** returns to the scrubbed sequence.
+Switch to **2D** to follow all 71 simulated positions on the same clock.
+Choose a ship on the chart, then **3D** to board. **Replay the 55 harbor
+entries** opens a separate noon-by-noon history of this group through
+October 4. Markers disappear after recorded entry; no arrival paths are
+invented. This is not the total queue size: it excludes subsequent arrivals.
 
 The simulation uses 55 visits spanning noon PDT on September 15, 2021,
 including eight tankers. Waiting positions are visit summaries, not
@@ -134,7 +142,7 @@ Close the register or press Escape to return. The clock continues while
 browsing; use the port playback controls to pause or accelerate it.
 
 `workforce.js` runs local, rule-based agents independent of camera range.
-The full bay has nine terminal teams and 71 ship companies. The seven AIS
+The full bay has nine terminal teams and 71 ship companies. The eleven AIS
 views and short call have separate fictional crews. Four-hour watches and
 eight-hour shore shifts rotate through three teams. Workers take orders,
 run their own rounds and submit reports to supervisors. At Pier T a released
@@ -195,7 +203,7 @@ weather. Escape, another click on the icon or clicking outside dismisses
 the panel. Explore starts with an offline marine cloud preset. Choose Current for
 Open-Meteo's model-based current conditions (15-minute refresh, local sun
 time locked to the reading), or Historical for hourly reanalysis on the
-October 2021 date selected in Harbor. These modes send the fixed bay
+October 2021 date selected in Port reports. These modes send the fixed bay
 coordinates, not your device location. The app explicitly switches back to
 Marine if a reading is unavailable, invalid or stale. Clear, Sea fog and
 Rain are also simulated presets. The historical mode estimates visibility
@@ -284,7 +292,7 @@ for the uploaded LAS asset and four Asset Depot IDs: 1 (World Terrain),
 and 2426648 (World Bathymetry). Restrict it to the Pages site and assets.
 Set the repository Actions secret `CESIUM_ION_PUBLIC_TOKEN` and optional
 variable `CESIUM_AIS_ASSET_ID`. Choose **Settings → Pages → GitHub Actions**
-and run **Publish Soundings**. The deployment step writes only the build
+and run **Publish Port of LA**. The deployment step writes only the build
 artifact, never the source tree. A prebuilt branch does not receive secrets.
 The resulting browser token is public. Never use private or write credentials;
 static hosting cannot conceal a client-side token. There is no visitor form.

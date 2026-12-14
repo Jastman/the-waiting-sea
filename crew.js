@@ -124,11 +124,12 @@ export function createCrew(part) {
     station(cab,'lift',0,-.29,0,Math.PI,occupant)
   }
   function aboard(hull,tanker=false,company) {
-    part('BridgeWings',hull)
+    const wings = part('BridgeWings',hull)
+    wings.position.x = hull.userData.bridgeOffset??0
     if (!tanker) part('Foredeck',hull)
-    if (company) station(hull,'master',-83,40.84,21.85,-.43,()=>company()?.at('master'))
+    if (company) station(wings,'master',-83,40.84,21.85,-.43,()=>company()?.at('master'))
     for (const side of [-1,1]) {
-      station(hull,'bridge',-81,40.84,21.7*side,0,()=>company?.()?.at(side===1?'oow':'ab'))
+      station(wings,'bridge',-81,40.84,21.7*side,0,()=>company?.()?.at(side===1?'oow':'ab'))
       station(hull,'deck',tanker?90:121,15.4,side*(tanker?15:9),-side*.83,()=>company?.()?.at(side===1?'bosun':'deck'))
     }
   }

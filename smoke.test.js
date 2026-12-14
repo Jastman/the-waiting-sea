@@ -5,6 +5,35 @@ import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { addPoint, segments } from './tracks.js'
 import { inside } from './analysis.js'
+import { activity, defaultTime, sampleVoyage, stories, windowFor } from './voyages.js'
+
+test('replay wraps north and never fills AIS gaps longer than five minutes',()=>{
+  const track = [[0,-118,33,0,359,1],[300,-119,34,8,1,0],[601,-120,35,0,180,5]]
+  assert.deepEqual(sampleVoyage(track,150),{
+    time:150,lon:-118.5,lat:33.5,speed:4,heading:0,status:1,interpolated:true,
+  })
+  for (const time of [-1,301,600,602]) assert.equal(sampleVoyage(track,time),undefined)
+  assert.equal(activity(sampleVoyage(track,300)),'Underway')
+  assert.equal(activity(sampleVoyage(track,601)),'Moored')
+  assert.deepEqual(windowFor(track,150),[0,300])
+  assert.deepEqual(windowFor(track,601),[601,601])
+})
+
+test('each Harbor story has continuous reports through departure',async()=>{
+  const tracks = JSON.parse(await readFile('public/voyages.json','utf8'))
+  assert.equal(defaultTime(tracks[6]),1704069306)
+  for (const {id,at} of stories) {
+    const t = 1704067200+at
+    const track = tracks[id]
+    const [,end] = windowFor(track,t)
+    assert.ok(end-t>600)
+    const first = sampleVoyage(track,t)
+    if (id===29) assert.equal(activity(first),'At anchor')
+    const last = sampleVoyage(track,end)
+    assert.equal(activity(last),'Underway')
+    assert.ok(Math.hypot(first.lon-last.lon,first.lat-last.lat)>.005)
+  }
+})
 
 test('fleet icons use the original AIS fixes and lie off the charted land',async()=>{
   const [fleet,shore,tracks] = await Promise.all(['fleet','shore','january'].map(async name=>
@@ -46,11 +75,31 @@ test('harbor, vessel inspection, daily reports, Cesium map and local AIS import'
   await page.waitForSelector('#port.ready')
   await shot('desktop')
   await page.click('#inspect')
-  await page.waitForSelector('#vessel canvas[width]')
+  await page.waitForSelector('#fleetPanel:visible')
   await shot('ship')
-  await page.keyboard.press('Escape')
-  await page.getByRole('button',{name:'Oct 21'}).click()
-  assert.equal(await page.textContent('#waiting'),'79')
+  await page.click('#scene')
+  await page.click('#enterBay')
+  await page.waitForFunction(()=>document.querySelector('#watchStatus').textContent.includes('Waiting'))
+  await page.click('#chart')
+  await page.waitForSelector('#chartSimulation')
+  assert.equal(await page.locator('#chartSimulation option').count(),71)
+  assert.match(await page.textContent('#detail'),/Waiting\n33\.[0-6]\d+° N/)
+  await page.selectOption('#chartSimulation',{label:'Main Channel 2 · Angels Gate'})
+  await page.click('#models')
+  await page.waitForFunction(()=>document.querySelector('#watchStatus').textContent.includes('Main Channel 2'))
+  await page.click('#clearance')
+  await page.click('#play[aria-label="Pause timeline"]')
+  await page.locator('.ruler input').press('Home')
+  assert.equal(await page.textContent('#waiting'),'55')
+  await page.getByRole('button',{name:'Sep 20'}).click()
+  assert.equal(await page.textContent('#waiting'),'26')
+  assert.equal(await page.textContent('#berthed'),'29')
+  await page.locator('.ruler input').press('End')
+  assert.equal(await page.textContent('#waiting'),'0')
+  assert.equal(await page.textContent('#berthed'),'55')
+  await page.click('#models')
+  await page.click('#leaveTerminal')
+  await page.click('#scene')
   assert.deepEqual(await page.locator('nav > button').allTextContents(),['Harbor','Explore'])
   await page.click('#weatherToggle')
   assert.ok(await page.isVisible('#weatherPanel'))
@@ -60,7 +109,7 @@ test('harbor, vessel inspection, daily reports, Cesium map and local AIS import'
   await page.click('#chart')
   await page.waitForSelector('#map canvas')
   await page.waitForSelector('#mapShip')
-  assert.equal(await page.locator('#mapShip option').count(),7)
+  assert.equal(await page.locator('#mapShip option').count(),11)
   await page.waitForSelector('#chartScale output:visible')
   assert.match(await page.textContent('#chartScale output'),/^[\d.]+ NM$/)
   await page.click('#fold')
@@ -69,6 +118,8 @@ test('harbor, vessel inspection, daily reports, Cesium map and local AIS import'
   assert.ok(await page.isVisible('#mapShip'))
   await shot('fleet')
   await page.selectOption('#archive','reports')
+  await page.getByRole('button',{name:'Oct 21'}).click()
+  assert.equal(await page.textContent('#waiting'),'79')
   await page.getByText(/Counts, not positions/).waitFor()
   await shot('map')
   await page.setInputFiles('#csv',{name:'test.csv',mimeType:'text/csv',buffer:Buffer.from(

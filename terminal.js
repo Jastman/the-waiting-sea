@@ -2,6 +2,8 @@ import * as T from 'three/webgpu'
 import { stencil } from './surfaces.js'
 import { createTraffic } from './traffic.js'
 import { createCrew } from './crew.js'
+import { activity } from './voyages.js'
+import { dressHull } from './surfaces.js'
 import { dispatchQuay, shipCompany, terminalCompany } from './workforce.js'
 
 const $ = selector=>document.querySelector(selector)
@@ -113,10 +115,12 @@ export function createTerminal(kit,template,surfaces,origin,visits,carriers,flee
   const shortPier = terminalCompany(0,'Pier T · West Basin',true)
   const bayPier = terminalCompany(0,'Pier T · West Basin',true)
   let pier = shortPier
-  const call = shipCompany(9,'Soundings · Short call')
+  const call = shipCompany(9,'Pier T · Short call')
   const archive = carriers.map((carrier,i)=>{
-    const company = shipCompany(10+i,fleet[i].name)
-    staff.aboard(carrier,false,()=>company)
+    const company = shipCompany(100+i,fleet[i].name,fleet[i].tanker)
+    if (fleet[i].tanker) part('Tanker',carrier)
+    dressHull(carrier,fleet[i])
+    staff.aboard(carrier,fleet[i].tanker,()=>company)
     return company
   })
   function tractor(company,key) {
@@ -135,8 +139,9 @@ export function createTerminal(kit,template,surfaces,origin,visits,carriers,flee
   const ship = template.clone()
   ship.rotation.set(0,0,0)
   staff.aboard(ship,false,()=>watch.hidden?call:traffic.alongside)
-  for (const side of [-1,1]) stencil(ship,'SOUNDINGS',52,6,0,9,21.04,side)
-  ship.traverse(o=>{ if(o.isMesh) o.castShadow = o.receiveShadow = true })
+  const serviceMarks = [-1,1].map(side=>stencil(ship,'PIER T',52,6,0,9,21.04,side))
+  const callMark = serviceMarks[0].material
+  ship.traverse(o=>{ if(o.isMesh) o.castShadow = o.receiveShadow = !o.material.alphaTest })
   root.add(ship)
   function trolley(parent,company,i) {
     const carriage = part('Trolley',parent)
@@ -298,6 +303,10 @@ export function createTerminal(kit,template,surfaces,origin,visits,carriers,flee
     const yardTime = watch.hidden?time:seconds
     time = service ?? 0
     ship.visible = service!==undefined
+    if (ship.visible) {
+      const mark = watch.hidden?callMark:traffic.fleet[ship.userData.watchIndex].mark
+      for (const label of serviceMarks) label.material = mark
+    }
     const {x,z,phase} = portCall(time)
     ship.position.set(x,0,z)
     const status = ship.visible?phase:'Berth available'
@@ -433,8 +442,14 @@ export function createTerminal(kit,template,surfaces,origin,visits,carriers,flee
   }
   function updateStaff(camera,elapsed) {
     const now = Math.floor(elapsed)
-    if (!root.visible && archive[0].now!==now) {
-      archive.forEach((company,i)=>company.sail(now,fleet[i].speed>.5?'Underway':'At berth'))
+    if (!root.visible) {
+      archive.forEach((company,i)=>{
+        const pose = carriers[i].userData.fix
+        if (!pose) return
+        const phase = activity(pose)
+        const duty = phase==='At anchor'?'Waiting':phase==='Moored'?'At berth':phase
+        if (company.now!==now || company.phase!==duty) company.sail(now,duty)
+      })
     }
     staff.update(camera,root.visible ? (watch.hidden?time:seconds) : elapsed,crew)
   }

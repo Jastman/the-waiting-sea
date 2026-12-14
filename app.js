@@ -16,9 +16,10 @@ const frames = {
   reports:{end:3, label:'Daily report', ticks:[0,1,2,3], tick:i=>`Oct ${18+i}`},
   hours:{end:95, label:'2021 · PDT', ticks:[0,24,48,72], tick:i=>`Oct ${18+i/24}`},
   visits:{end:14, label:'2021 · Arrived by', ticks:[0,5,10,14], tick:i=>`Sep ${1+i}`},
+  queue:{end:19,label:'2021 · Noon PDT',ticks:[0,5,10,15,19],tick:i=>i<16?`Sep ${15+i}`:`Oct ${i-15}`},
   fixes:{end:23, label:'2024 · UTC', ticks:[0,8,16,23], tick:i=>`${String(i).padStart(2,'0')}:00`},
 }
-const cursor = {reports:0,hours:0,visits:14,fixes:0}
+const cursor = {reports:0,hours:0,visits:14,fixes:0,queue:0}
 const range = $('.ruler input')
 for (const [date, waiting, berth, name, url] of reports) {
   $('tbody').insertAdjacentHTML('beforeend',`<tr><td>Oct ${date}</td><td>${waiting}</td><td>${berth}</td><td><a href="${url}" target="_blank" rel="noreferrer">${name}</a></td></tr>`)
@@ -26,7 +27,7 @@ for (const [date, waiting, berth, name, url] of reports) {
 function configure(key) {
   if (timer) play(false)
   dataset = key
-  if (key==='fleet') {
+  if (key==='fleet' || key==='simulation') {
     $('#upload').hidden = true
     bay.update(key,0)
     return
@@ -60,7 +61,7 @@ function select(index) {
   day = cursor[dataset] = index
   if (dataset==='reports' && document.body.dataset.mode==='harbor' && flight) weather.start(reports[index][0])
   const hourly = dataset==='hours' || dataset==='fixes'
-  const start = {reports:'2021-10-18',hours:'2021-10-18',visits:'2021-09-01',fixes:'2024-01-01'}[dataset]
+  const start = {reports:'2021-10-18',hours:'2021-10-18',visits:'2021-09-01',queue:'2021-09-15',fixes:'2024-01-01'}[dataset]
   const iso = new Date(Date.parse(start)+index*(hourly?3600000:86400000)).toISOString()
   const date = new Date(iso).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'})
   $('time').textContent = hourly ? `${date} · ${iso.slice(11,16)} ${dataset==='fixes'?'UTC':'PDT'}` : `${date}, 2021`
@@ -81,7 +82,10 @@ function select(index) {
 }
 function play(enabled) {
   clearInterval(timer)
-  timer = enabled ? setInterval(()=>select((day+1)%(frames[dataset].end+1)), (dataset==='reports'?3000:900)/speed) : null
+  timer = enabled ? setInterval(()=>{
+    select((day+1)%(frames[dataset].end+1))
+    if (dataset==='queue' && day===frames.queue.end) play(false)
+  }, (dataset==='reports'?3000:900)/speed) : null
   $('#play').setAttribute('aria-label',enabled?'Pause timeline':'Play timeline')
   $('#play').innerHTML = `<i data-lucide="${enabled?'pause':'play'}"></i>`
   createIcons({icons})
@@ -119,7 +123,7 @@ $('#audio').onclick = async ()=>{
     createIcons({icons})
   } catch(error) { notify(error) }
 }
-let flight, loading, selectedShip = 0, returnToTerminal = false
+let flight, loading, selectedShip, returnToTerminal = false, recordTime
 const weatherPanel = $('#weatherPanel')
 $('.tools').append(weatherPanel)
 const weather = weatherController((values,instant)=>flight?.setWeather(values,instant))
@@ -154,6 +158,7 @@ $('#fold').onclick = ()=>showPanels($('#fold').getAttribute('aria-expanded')!=='
 function mode(map, flying=false) {
   bay?.closeScan()
   bay?.lab.close()
+  bay?.stopSimulation()
   showWeather(false)
   weather.stop()
   flight?.stop()
@@ -172,11 +177,12 @@ function mode(map, flying=false) {
 async function startScene(target) {
   try {
     loading ??= import('./flight.js').then(({createFlight})=>
-      createFlight($('#port'),index=>{ selectedShip = index },()=>openChart(true),notify))
+      createFlight($('#port'),index=>{ selectedShip = index },at=>openChart(true,at),notify))
     flight = await loading
     if (document.body.dataset.mode!==target) return
     weather.start(reports[cursor.reports][0])
-    flight.start(selectedShip,target==='flight' && returnToTerminal,target==='harbor')
+    flight.start(target==='harbor'?undefined:selectedShip,target==='flight' && returnToTerminal,target==='harbor',recordTime)
+    if (target==='flight') recordTime = undefined
   } catch(error) {
     loading = null
     if (document.body.dataset.mode!==target) return
@@ -187,6 +193,11 @@ async function startScene(target) {
 }
 async function openModels() {
   if ($('#explore').disabled) return
+  if (document.body.dataset.mode==='harbor' && flight && selectedShip===undefined) {
+    selectedShip = flight.record.active
+    recordTime = flight.record.clock
+    returnToTerminal = false
+  }
   mode(false,true)
   play(false)
   $('#explore').disabled = true
@@ -194,35 +205,54 @@ async function openModels() {
   $('#explore').disabled = false
 }
 $('#explore').onclick = openModels
+$('#enterBay').onclick = async ()=>{
+  await openModels()
+  if (flight && document.body.dataset.mode==='flight') flight.offshore()
+}
 $('#models').onclick = ()=>{
   if (!$('#lab').hidden) return bay.lab.setFlat(false)
   return openModels()
 }
-archive.onchange = () => configure(archive.value)
+archive.onchange = ()=>{
+  if (archive.value==='simulation') returnToTerminal = true
+  if (archive.value==='fleet' && returnToTerminal) {
+    returnToTerminal = false
+    bay.locate(selectedShip,true,recordTime)
+  }
+  configure(archive.value)
+}
 for (const id of ['kind','minimum','height','velocity']) {
   $('#'+id).oninput = () => select(day)
 }
 $('#scene').onclick = () => {
+  if (document.body.dataset.mode==='flight' && flight) {
+    returnToTerminal = !$('#terminalPanel').hidden
+    recordTime = returnToTerminal?undefined:flight.record.clock
+  }
   mode(false)
   $('#layers').hidden = true
   configure('reports')
   startScene('harbor')
 }
-async function openChart(closeup=false) {
+async function openChart(closeup=false,at) {
   if ($('#chart').disabled) return
   returnToTerminal = document.body.dataset.mode==='flight' && !$('#terminalPanel').hidden
+  recordTime = at??(!returnToTerminal?flight?.record.clock:undefined)
   mode(true)
   play(false)
-  archive.value = 'fleet'
+  const simulation = returnToTerminal && !$('#watch').hidden
+  archive.querySelector('[value=simulation]').disabled = !simulation
+  archive.value = simulation?'simulation':'fleet'
   if (!bay) {
     $('#chart').disabled = true
     $('#mapnote').textContent = 'Loading coastline…'
     try {
       const { createBay } = await import('./bay.js')
-      bay = await createBay(notify,index=>{
+      bay = await createBay(notify,(index,time)=>{
         selectedShip = index
+        recordTime = time
         returnToTerminal = false
-      },setViews)
+      },setViews,dt=>flight.chartShips(dt))
     } catch(error) {
       mode(false)
       notify(error)
@@ -231,7 +261,7 @@ async function openChart(closeup=false) {
   if (bay && document.body.dataset.mode==='map') {
     $('#layers').hidden = false
     configure(archive.value)
-    bay.locate(selectedShip,closeup)
+    if (!simulation) bay.locate(selectedShip,closeup,recordTime)
   }
 }
 $('#chart').onclick = ()=>{
@@ -255,15 +285,18 @@ $('#scanPort').onclick = async ()=>{
   finally { button.disabled = false }
 }
 $('#returnPort').onclick = openModels
-$('#inspect').onclick = async () => {
-  $('#vessel').showModal()
-  try {
-    const { inspect } = await import('./sea.js')
-    await inspect($('#vessel'))
-  } catch(error) {
-    $('#vessel').close()
-    notify(error)
-  }
+$('#clearance').onclick = async ()=>{
+  await openChart()
+  if (!bay || document.body.dataset.mode!=='map') return
+  archive.value = 'queue'
+  cursor.queue = 0
+  configure('queue')
+  play(true)
+}
+$('#inspect').onclick = ()=>{
+  selectedShip = undefined
+  returnToTerminal = false
+  openModels()
 }
 $('#toLab').onclick = async ()=>{
   await openChart()

@@ -1,4 +1,5 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three'
+import { offshoreVisits } from './voyages.js'
 
 // Metres relative to the charted face of Pier T. Positive Z is out into West Basin.
 export function localPoint(site,lon,lat) {
@@ -86,10 +87,8 @@ export function trafficSchedule(site) {
 }
 
 export function waitingFleet(site,visits) {
-  const noon = '2021-09-15T12:00'
   const anchors = []
-  return visits.filter(v=>v['First slowed']<=noon && noon<v['Entered the harbour'] &&
-    v['Waited at lon'] && v['Waited at lat'])
+  return offshoreVisits(visits)
     .map(v=>{
       const position = localPoint(site,+v['Waited at lon'],+v['Waited at lat'])
       // Visit medians can overlap. Separate swing circles in the simulated queue.
@@ -99,7 +98,9 @@ export function waitingFleet(site,visits) {
       while (anchors.some(a=>a.position.distanceTo(position)<radius+a.radius)) position.z += 50
       anchors.push({position,radius})
       const index = Number(v.Ship.slice(1))
-      return {name:v.Ship,length,tanker,gate:tanker?'Tanker':'Cargo',sample:seconds=>({
+      return {name:v.Ship,length,tanker,gate:tanker?'Tanker':'Cargo',
+        wait:{days:+v['Days waiting'],port:v.Port,entry:v['Entered the harbour'],lat:+v['Waited at lat'],lon:+v['Waited at lon']},
+        sample:seconds=>({
         position,yaw:-site.yaw+Math.PI+.18*Math.sin(index+seconds/370),speed:0,phase:'Waiting',
       })}
     })

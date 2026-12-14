@@ -17,6 +17,24 @@ body { margin:0; background:#101c24; color:var(--paper); font:500 15px 'Manrope 
 #harbor,#map,#shade,main { position:fixed; inset:0 }
 #harbor { background:url('/harbor.webp') 50% 50%/cover }
 .intro small {display:block;margin-top:16px;font-size:10px;color:var(--amber)}
+[data-mode=harbor] :is(#stats,footer),body:not([data-mode=harbor]) #stories {display:none}
+#stories {position:absolute;inset:auto var(--pad) 5vh;display:flex;align-items:end;justify-content:space-between;font-size:14px}
+#stories h2 {font:600 clamp(27px,3vw,44px)/1 var(--hull);letter-spacing:0;margin:6px 0}
+#stories small,#record small {color:var(--amber)}
+#stories output,#record output {display:block;font:12px/2 var(--mono);color:#bce1e9}
+.passages {display:flex;gap:7px}
+.passages button {background:var(--glass);border:1px solid var(--rule);border-radius:12px;min-width:46px;min-height:46px;font-size:25px}
+#enterBay {background:var(--amber);color:var(--deep);font-size:14px;font-weight:750;padding-inline:16px}
+#record {margin-top:10px}
+#recordTime {min-width:0;flex:1;accent-color:var(--amber)}
+#recordWindow {width:100%;margin-bottom:5px}
+#fleetPanel>.panelLinks {margin-bottom:7px}
+@media(max-width:760px){
+  #stories {display:grid;gap:10px;bottom:max(20px,env(safe-area-inset-bottom));font-size:12px}
+  #enterBay {font-size:12px;padding-inline:9px}
+  .intro h1 em {font-size:min(1em,15vw)}
+}
+@media(max-height:540px){#stories {display:flex}#stories small,#storyDetail,.intro .eyebrow {display:none}.intro h1 {font-size:10vh}}
 [data-mode=map] #terrainCredits {display:none}
 #shade { pointer-events:none; background:linear-gradient(90deg,rgba(6,18,28,.73),rgba(7,19,28,.42) 25%,transparent 53%),linear-gradient(#0b162966,transparent 26%,transparent 53%,#07161ecf 97%) }
 main {pointer-events:none}
@@ -104,9 +122,9 @@ select option {background:var(--deep);color:var(--paper)}
 #layers #aerial,#layers #tilt {width:auto;margin:6px 0 0}
 #layers input,#layers label {pointer-events:auto}
 #tilt {display:inline-block}
-#mapShip {display:block;margin-top:8px}
-[data-mode=map]:has(#archive option[value=fleet]:checked) :is(footer,#stats) {display:none}
-[data-mode=map]:has(#archive option[value=fleet]:checked) #mapnote {bottom:6vh}
+#mapShip,#chartSimulation {display:block;margin-top:8px}
+[data-mode=map]:has(#archive :is([value=fleet],[value=simulation]):checked) :is(footer,#stats) {display:none}
+[data-mode=map]:has(#archive :is([value=fleet],[value=simulation]):checked) #mapnote {bottom:6vh}
 #filters:has(label:not([hidden])) {border-top:1px solid var(--rule);padding-top:10px;margin-top:10px}
 #filters label {font-size:12px;display:block}
 #filters label:not([hidden]) ~ label:not([hidden]) {margin-top:10px}
@@ -172,9 +190,6 @@ a {color:var(--amber)}
   #sources td:last-child {width:35%}
   .reportLink {font-size:13px}
 }
-#vessel {width:min(1080px,94vw);background:radial-gradient(#435768,#101c26 85%);overflow:hidden}
-#vessel canvas {display:block;width:100%;height:48vh;cursor:grab}
-#vessel p {text-align:center}
 @media(max-height:720px) and (min-width:761px) {
   .intro {top:19%} h1{font-size:10vh;margin:2vh 0}
   #stats{bottom:calc(6vh + 108px)} .timeline {padding:12px 20px}

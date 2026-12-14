@@ -111,9 +111,10 @@ for x in [-141,138]:
 
 colors = ['c64e2e','96301d','ec7032','2a5966','163348','567789','b8b7a2','793e2f','236660','cdac72']
 transfer_bays = []
+split = os.getenv('SPLIT_BRIDGE')
 for bay in range(20):
     x = -132+bay*12.6
-    if bay in (3,4):
+    if bay in ((2,3,13,14) if split else (3,4)):
         continue
     count = random.choice([5,6,6,7]) if bay < 18 else 21-bay
     for row in range(16):
@@ -137,6 +138,7 @@ for bay in range(20):
                 for dy in [-.8,0,.8]:
                     box(x,y+dy,z+1.36,12.1,.1,.06,c)
 
+bridge_start = len(verts)
 box(-88,0,28,13,26,26,white)
 for i in range(7):
     z = 21+i*3.3
@@ -151,11 +153,13 @@ box(-84,0,42.5,9.15,41.2,1.35,dark)
 box(-84,0,44,10,42,.7,white)
 for i in range(23):
     box(-79.39,i*1.8-19.8,42.5,.18,.13,1.5,white)
+funnel_start = len(verts)
 box(-96,0,43,6,9,10,rust)
 box(-96,0,48,6,9,3,dark)
 for x in [-95,-97]:
     for y in [-3,0,3]:
         box(x,y,50,1.2,1.5,2,dark)
+antenna_start = len(verts)
 for i in range(13):
     y = (i-6)*2.8
     box(-84,y,46,.15,.15,random.uniform(4,10),white)
@@ -165,7 +169,21 @@ for z in (49,53,56):
 for s in [-1,1]:
     beam((-84,0,57),(-84,s*17,44),.05,dark)
     box(-91,15*s,31,7,3,2.5,'ff541c')
+if split:
+    for i in range(bridge_start,len(verts)):
+        if not funnel_start<=i<antenna_start:
+            x,y,z = verts[i]
+            verts[i] = (x+126,y,z)
+    box(-96,0,25,13,16,20,white)
+    for z in (19,23,27,31,35):
+        box(-96,0,z,14,17,.42,white)
+    for side in (-1,1):
+        for i in range(8):
+            box(-101+i*1.45,side*8.1,32.5,.82,.1,.75,dark)
 ship = finish('Container carrier • 295 m')
+if split:
+    bpy.ops.export_scene.gltf(filepath=os.path.abspath('public/twin-island.glb'),export_texcoords=False)
+    raise SystemExit
 if os.getenv('REPLAY'):
     ship.scale = (366/295,48/42,1)
     ship.rotation_euler.z = -pi/2

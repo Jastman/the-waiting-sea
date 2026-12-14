@@ -8,7 +8,8 @@ import { createOcean } from './ocean.js'
 import { createTerminal } from './terminal.js'
 import { personnel } from './ledger.js'
 import { addBackdrop } from './terrain.js'
-import { loadSurfaces, stencil } from './surfaces.js'
+import { loadSurfaces } from './surfaces.js'
+import { activity, defaultTime, sampleVoyage, stories, windowFor } from './voyages.js'
 import SunCalc from 'suncalc'
 import { cloudLayer, rainField } from './clouds.js'
 
@@ -22,7 +23,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   renderer.shadowMap.type = T.PCFShadowMap
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(40,1,.4,30000)
-  const [{scene:port},{scene:kit},normal,surfaces,fleet,visits] = await Promise.all([
+  const [{scene:port},{scene:kit},normal,surfaces,fleet,visits,{scene:split},tracks] = await Promise.all([
     new GLTFLoader().loadAsync('./port.glb'),
     new GLTFLoader().loadAsync('./terminal.glb'),
     new T.TextureLoader().loadAsync('./swell.png'),
@@ -35,30 +36,26 @@ export async function createFlight(canvas,onSelect,locate,notify) {
       if (!r.ok) throw new Error('Cannot load the offshore waiting records')
       return r.text()
     }),
+    new GLTFLoader().loadAsync('./twin-island.glb'),
+    fetch('./voyages.json').then(r=>{
+      if (!r.ok) throw new Error('Cannot load recorded voyages')
+      return r.json()
+    }),
   ])
   const plane = port.getObjectByName('Water')
   const ocean = createOcean(renderer,scene,camera,plane.geometry,normal)
   plane.removeFromParent()
   const template = port.children.find(o=>o.name.startsWith('Container_carrier'))
   surfaces.vessel(template)
-  const hulls = ['#14212c','#347b91','#203951','#802f26','#384456','#285360','#34383c']
+  surfaces.vessel(split)
   const picker = $('#shipPicker')
   const {portOffsets} = kit.getObjectByName('Shore').userData
   const carriers = fleet.map((v,i)=>{
     picker.add(new Option(v.name,String(i)))
-    const ship = template.clone()
-    // Metres in the local tangent plane, relative to the first AIS antenna fix.
-    ship.position.set((v.lon-fleet[0].lon)*92650,0,(fleet[0].lat-v.lat)*110920)
-    ship.rotation.y = T.MathUtils.degToRad(90-v.heading)
-    ship.translateZ(-portOffsets[v.id])
+    const twin = [34,100,107].includes(v.id)
+    const ship = v.tanker?new T.Group():(twin?split:template).clone()
+    ship.userData.bridgeOffset = twin?126:0
     ship.scale.set(v.length/295,v.beam/42,v.beam/42)
-    for (const side of [-1,1]) stencil(ship,v.name,45,4.7,39,11.2,21.04,side)
-    ship.traverse(mesh=>{
-      if (mesh.material?.name==='14212c') {
-        mesh.material = mesh.material.clone()
-        mesh.material.color.set(hulls[i])
-      }
-    })
     port.add(ship)
     return ship
   })
@@ -67,13 +64,12 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   port.children.find(o=>o.name.startsWith('Terminal'))?.removeFromParent()
   const terminal = createTerminal(kit,template,surfaces,fleet[0],visits,carriers,fleet)
   scene.add(terminal.site)
-  $('#fleetPanel').hidden = false
   $('#fleetPanel details').open = innerWidth>760
   port.traverse(mesh=>{
     if (!mesh.isMesh) return
     mesh.material.emissive.setScalar(0)
     mesh.material.roughness = .65
-    mesh.receiveShadow = mesh.castShadow = true
+    mesh.receiveShadow = mesh.castShadow = !mesh.material.alphaTest
   })
   const sky = new SkyMesh()
   sky.scale.setScalar(22000)
@@ -143,10 +139,71 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   controls.maxPolarAngle = Math.PI*.61
   const keys = new Set()
   let active = 0, harbor = false
+  const scrub = $('#recordTime'), play = $('#recordPlay')
+  const sailing = carriers.map((model,i)=>({model,length:fleet[i].length,pose:{speed:0}}))
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  let clock, story = 0, playing = !reducedMotion.matches
+  const stamp = t=>new Date(t*1000).toISOString().slice(11,19)
+  function positionFleet() {
+    carriers.forEach((model,i)=>{
+      const v = fleet[i]
+      const fix = sampleVoyage(tracks[v.id],clock)
+      model.userData.fix = fix
+      sailing[i].pose.speed = fix?fix.speed*.514444:0
+      if (!fix) return
+      model.position.set((fix.lon-fleet[0].lon)*92650,0,(fleet[0].lat-fix.lat)*110920)
+      model.rotation.y = T.MathUtils.degToRad(90-fix.heading)
+      model.translateZ(-(portOffsets[v.id]??0))
+    })
+    showFleet()
+    const fix = carriers[active].userData.fix
+    const label = `${stamp(clock)} UTC · ${activity(fix)} · ${fix.speed.toFixed(1)} kn`
+    $('#voyageReadout').textContent = label
+    $('#storyTime').textContent = label
+    $('#shipFix').textContent = `${fix.interpolated?'Interpolated':'Recorded'} · ${fix.heading.toFixed(0)}°\n${fix.lat.toFixed(5)}° N · ${(-fix.lon).toFixed(5)}° W`
+    scrub.value = Math.floor(clock)
+    play.textContent = playing?'Pause':'Play'
+  }
+  const displacement = new T.Vector3()
+  function advanceRecord(next) {
+    displacement.copy(carriers[active].position)
+    clock = next
+    positionFleet()
+    displacement.subVectors(carriers[active].position,displacement)
+    ledger.translateReturn(displacement)
+    if (!ledger.tracking) {
+      camera.position.add(displacement)
+      controls.target.add(displacement)
+    }
+    sun.position.add(displacement)
+    sun.target.position.add(displacement)
+  }
+  play.onclick = ()=>{
+    if (clock>=+scrub.max) advanceRecord(+scrub.min)
+    playing = !playing
+    play.textContent = playing?'Pause':'Play'
+  }
+  scrub.oninput = ()=>{playing=false;advanceRecord(+scrub.value)}
+  function chapter(i) {
+    story = i
+    const {title,detail,id,at} = stories[i]
+    $('#storyTitle').textContent = title
+    $('#storyDetail').textContent = detail
+    jump(fleet.findIndex(v=>v.id===id),1704067200+at)
+  }
+  $('#nextStory').onclick = ()=>chapter((story+1)%stories.length)
+  $('#prevStory').onclick = ()=>chapter((story+stories.length-1)%stories.length)
+  function offshore() {
+    switchTerminal(true)
+    if ($('#watch').hidden) $('#watchToggle').click()
+    $('#offshore').click()
+  }
+  $('#openOffshore').onclick = offshore
+  $('#anchorage').onclick = ()=>jump(fleet.findIndex(v=>v.id===102))
   const ledger = personnel(terminal,camera,controls,scene,relight,jump)
   function showFleet() {
     carriers.forEach((ship,i)=>{
-      ship.visible = !terminal.root.visible && (i===active || (!harbor && $('#neighbors').checked))
+      ship.visible = !terminal.root.visible && !!ship.userData.fix && (i===active || (!harbor && $('#neighbors').checked))
     })
     sun.shadow.needsUpdate = true
   }
@@ -168,7 +225,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     terminal.releaseCrew()
     relight()
   })
-  function switchTerminal(enabled) {
+  function switchTerminal(enabled,at) {
     ledger.close()
     terminal.root.visible = enabled
     terminal.traffic.group.visible = enabled && !$('#watch').hidden
@@ -183,7 +240,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     } else {
       terminal.releaseCrew()
       controls.minDistance = 6
-      jump(active)
+      jump(active,at??clock)
     }
   }
   $('#enterTerminal').onclick = ()=>switchTerminal(true)
@@ -211,17 +268,33 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     controls.update()
     previous = 0
   }
-  function jump(i) {
+  function jump(i,at) {
     active = (i+fleet.length)%fleet.length
-    showFleet()
-    onSelect(active)
-    picker.selectedIndex = active
     const ship = fleet[active]
+    const track = tracks[ship.id]
+    clock = at!=null && sampleVoyage(track,at)?at:defaultTime(track)
+    const [start,end] = windowFor(track,clock)
+    scrub.min = start
+    scrub.max = end
+    const windows = $('#recordWindow')
+    windows.replaceChildren()
+    for (const [k,p] of track.entries()) {
+      if (k && p[0]-track[k-1][0]<=300) continue
+      const [a,b] = windowFor(track,p[0])
+      windows.add(new Option(`${stamp(a)} – ${stamp(b)} UTC`,a,false,a===start))
+    }
+    windows.hidden = windows.length===1
+    windows.onchange = ()=>jump(active,+windows.value)
+    play.disabled = scrub.disabled = start===end
+    if (start===end) playing = false
+    positionFleet()
+    if (!harbor) onSelect(active)
+    picker.selectedIndex = active
     $('#replayShip').hidden = ship.id!==107
-    const {length,beam,draft,speed,peak,reports,lat,lon,heading} = ship
+    const {length,beam,draft,peak,reports} = ship
     $('#footprint').setAttribute('transform',`translate(8 34) scale(${length/399} ${beam/54})`)
     const activity = peak===0 ? 'All reports showed zero speed.' : `Peak reported speed: ${peak} kn.`
-    $('#shipDescription').textContent = `Cargo ship with ${reports} AIS reports in the bay on January 1. ${activity}`
+    $('#shipDescription').textContent = `${ship.tanker?'Tanker':'Container ship'} · ${reports} AIS reports on January 1, 2024. ${activity}`
     $('#dimensions').replaceChildren()
     for (const [label,value] of Object.entries({length,beam,draft})) {
       const group = document.createElement('div')
@@ -232,15 +305,13 @@ export async function createFlight(canvas,onSelect,locate,notify) {
       group.append(term,amount)
       $('#dimensions').append(group)
     }
-    const time = new Date(ship.time*1000).toISOString().slice(11,19)
-    $('#shipFix').textContent = `${time} UTC · ${speed} kn · ${heading}°\n${lat}° N · ${-lon}° W`
     reset()
     if (!harbor) canvas.focus()
   }
   picker.onchange = ()=>jump(picker.selectedIndex)
   $('#nextShip').onclick = ()=>jump(active+1)
   $('#prevShip').onclick = ()=>jump(active-1)
-  $('#locateShip').onclick = locate
+  $('#locateShip').onclick = ()=>locate(clock)
   const raycaster = new T.Raycaster()
   const press = new T.Vector2()
   canvas.addEventListener('pointerdown',e=>press.set(e.clientX,e.clientY))
@@ -265,7 +336,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
       if (harbor) return $('#inspect').click()
       let vessel = hit.object
       while (vessel.parent!==port) vessel = vessel.parent
-      jump(carriers.indexOf(vessel))
+      jump(carriers.indexOf(vessel),clock)
       $('#fleetPanel details').open = true
     }
   })
@@ -389,12 +460,21 @@ export async function createFlight(canvas,onSelect,locate,notify) {
       }
       sun.shadow.needsUpdate = true
     }
+    if (!terminal.root.visible && (harbor?!reducedMotion.matches:playing) && elapsed) {
+      const next = clock+elapsed*(harbor?24:+$('#recordSpeed').value)
+      if (harbor && next>+scrub.max) chapter((story+1)%stories.length)
+      else if (next>=+scrub.max) {
+        playing = false
+        advanceRecord(+scrub.max)
+      } else advanceRecord(next)
+    }
     ledger.update()
-    terminal.updateStaff(camera,now/1000)
+    terminal.updateStaff(camera,clock-1704067200)
     sky.position.copy(camera.position)
     clouds.offset.value.addScaledVector(wind,weatherDt)
     rain(camera.position,wind,rainfall,weatherDt)
-    ocean.update(camera.position,weatherDt,terminal.traffic.group.visible?terminal.traffic.sailing:[])
+    ocean.update(camera.position,weatherDt,terminal.traffic.group.visible?terminal.traffic.sailing:
+      terminal.root.visible?[]:sailing.filter(v=>v.model.visible))
     shutter.value = dt && blur.checked ? Math.min(.42,.006/dt) : 0
     post.render()
     if (harbor) {
@@ -406,12 +486,23 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     canvas.classList.add('ready')
   }
   return {
-    setWeather,
-    start(index,terminalMode,landing) {
+    setWeather,offshore,
+    chartShips(dt) {
+      if (!terminal.traffic.group.visible) return
+      terminal.update(dt)
+      return terminal.traffic.chartShips()
+    },
+    get record(){return {active,clock}},
+    start(index,terminalMode,landing,at) {
       harbor = landing
-      active = index
+      active = index??fleet.findIndex(v=>v.id===stories[story].id)
+      clock = index===undefined?1704067200+stories[story].at:at??defaultTime(tracks[fleet[index].id])
       resize()
-      switchTerminal(terminalMode)
+      switchTerminal(terminalMode,clock)
+      if (terminalMode && terminal.traffic.group.visible) {
+        $('#watchShip').onchange()
+      }
+      if (harbor) chapter(story)
       previous = 0
       renderer.setAnimationLoop(frame)
     },

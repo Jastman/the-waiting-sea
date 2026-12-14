@@ -31,7 +31,7 @@ export function personnel(terminal,camera,controls,scene,relight,jump) {
     if (following) return release()
     if (person.resting) return
     const archive = terminal.archive.indexOf(team)
-    if (archive>=0) jump(archive)
+    if (archive>=0 && $('#shipPicker').selectedIndex!==archive) jump(archive)
     const ship = traffic.fleet.findIndex(v=>v.company===team)
     if (ship>=0) {
       $('#watchShip').selectedIndex = ship
@@ -164,5 +164,10 @@ export function personnel(terminal,camera,controls,scene,relight,jump) {
       refresh()
     }
   }
-  return {open,close,update,release,get indoors(){return room?.visible}}
+  function translateReturn(delta) {
+    if (!following) return
+    saved.eye.add(delta)
+    saved.target.add(delta)
+  }
+  return {open,close,update,release,translateReturn,get tracking(){return !!following},get indoors(){return room?.visible}}
 }

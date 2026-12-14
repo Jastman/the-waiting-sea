@@ -3,6 +3,7 @@ import Papa from 'papaparse'
 import berths from './berths.json' with {type:'json'}
 import { localPoint, trafficSchedule, waitingFleet } from './marine.js'
 import { shipCompany } from './workforce.js'
+import { stencil } from './surfaces.js'
 
 const $ = selector=>document.querySelector(selector)
 const up = new T.Vector3(0,1,0)
@@ -22,22 +23,30 @@ export function createTraffic(kit,template,site,serviceShip,visits,aboard,berthW
     fleet.push({name,gate:'Alongside',length:295,sample:()=>({position,yaw,speed:0,phase:`Cargo transfer · ${quay.phase}`})})
   }
   fleet.push(...waitingFleet(chart,Papa.parse(visits,{header:true}).data))
+  const offshore = fleet.filter(v=>v.wait).sort((a,b)=>
+    Number(b.wait.lat<33.69 && b.wait.port==='Los Angeles')-Number(a.wait.lat<33.69 && a.wait.port==='Los Angeles') ||
+    b.wait.days-a.wait.days)
   const distant = kit.getObjectByName('TrafficHull')
   for (const [index,vessel] of fleet.entries()) {
     const model = new T.LOD()
     const hull = (vessel.tanker?kit.getObjectByName('Tanker'):template).clone()
     hull.rotation.set(0,0,0)
     hull.position.set(0,0,0)
+    for (const side of [-1,1]) {
+      const label = stencil(hull,vessel.name.toUpperCase(),40,4.5,
+        vessel.tanker?0:75,11,vessel.tanker?20.98:21.08,side)
+      vessel.mark = label.material
+    }
     vessel.company = shipCompany(20+index,vessel.name,vessel.tanker)
     aboard(hull,vessel.tanker,()=>vessel.company)
     model.addLevel(hull,0)
     if (!vessel.tanker) model.addLevel(distant.clone(),1250,.12)
     model.scale.setScalar(vessel.length/295)
     model.userData.watchIndex = index
-    hull.traverse(o=>{if (o.isMesh) o.castShadow = o.receiveShadow = true})
+    hull.traverse(o=>{if (o.isMesh) o.castShadow = o.receiveShadow = !o.material.alphaTest})
     group.add(model)
     vessel.model = model
-    picker.add(new Option(`${vessel.name} · ${vessel.gate}`,index))
+    picker.add(new Option(`${vessel.name} · ${vessel.gate}${vessel.wait?` · ${vessel.wait.days} d wait`:''}`,index))
   }
   const destinations = [...berths].sort((a,b)=>a[0].localeCompare(b[0],'en',{numeric:true}))
   for (const [name,lon,lat] of destinations) {
@@ -86,6 +95,17 @@ export function createTraffic(kit,template,site,serviceShip,visits,aboard,berthW
   function subject() {
     return selected.model.visible?selected.model:serviceShip
   }
+  function chartShips() {
+    return fleet.map(v=>{
+      const model = v.model.visible?v.model:serviceShip
+      const {x,z} = model.position
+      const c = Math.cos(chart.yaw), s = Math.sin(chart.yaw)
+      return {name:v.name,length:v.length,wait:v.wait,
+        phase:v.pose.phase??$('#taskPhase').textContent,
+        lon:chart.longitude+(x*c+z*s)/92650,lat:chart.latitude-(z*c-x*s)/110920,
+        heading:90-T.MathUtils.radToDeg(chart.yaw+model.rotation.y)}
+    })
+  }
   function release() {
     attached = false
     view.value = 'free'
@@ -122,9 +142,19 @@ export function createTraffic(kit,template,site,serviceShip,visits,aboard,berthW
     }
     picker.onchange = ()=>{
       selected = fleet[picker.selectedIndex]
+      const {wait,length} = selected
+      $('#waitRecord').textContent = wait?
+        `${length} m · ${wait.days} days waiting · ${wait.port} entry ${wait.entry.slice(5,16).replace('T',' ')} PDT · 2021 visit ID, not a vessel name`:
+        'Modeled traffic · San Pedro Bay'
       if (view.value==='free') view.value = 'follow'
       board()
     }
+    function next(list) {
+      picker.selectedIndex = fleet.indexOf(list[(list.indexOf(selected)+1)%list.length])
+      picker.onchange()
+    }
+    $('#offshore').onclick = ()=>next(offshore)
+    $('#inbound').onclick = ()=>next(sailing.filter(v=>v.gate==='Angels Gate'))
     view.onchange = board
     dock.onchange = ()=>{
       if (!dock.selectedIndex) return
@@ -153,6 +183,6 @@ export function createTraffic(kit,template,site,serviceShip,visits,aboard,berthW
       if (service!==undefined) return service
     }
   }
-  return {group,update,follow,release,bind,pick,sailing,fleet,serviceAt,
+  return {group,update,follow,release,bind,pick,sailing,fleet,serviceAt,chartShips,
     get selected(){return selected.company},get alongside(){return alongside}}
 }

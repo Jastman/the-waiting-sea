@@ -4,15 +4,36 @@ import { equirectUV, reflectVector, texture as sample, vec3 } from 'three/tsl'
 const palettes = new Set(['c64e2e','96301d','ec7032','2a5966','163348','567789','b8b7a2','793e2f','236660','cdac72'])
 const stackRows = [91,119,147,191,219]
 
+// Interpretive operator liveries. Keep the observed ship name separate from
+// the large operator mark amidships; neither is inferred for anonymous visits.
+const liveries = {
+  MSC:['#171b20','MSC'], GERNER:['#69b6d0','MAERSK'], MAERSK:['#69b6d0','MAERSK'],
+  COSCO:['#19458b','COSCO SHIPPING'], OOCL:['#343945','OOCL'], NYK:['#182435','NYK LINE'],
+  EVER:['#156349','EVERGREEN'],
+}
+export function dressHull(hull,ship) {
+  const [paint,operator] = liveries[ship.name.split(' ')[0]]??[]
+  if (paint) hull.traverse(mesh=>{
+    if (mesh.material?.name!=='14212c') return
+    mesh.material = mesh.material.clone()
+    mesh.material.color.set(paint)
+  })
+  for (const side of [-1,1]) {
+    if (operator) stencil(hull,operator,Math.min(128,operator.length*12),9,-13,9,21.08,side,
+      operator==='MAERSK'?'#10202d':'#f3f1df')
+    stencil(hull,ship.name,44,4.5,ship.tanker?0:81,11,ship.tanker?20.98:21.08,side)
+  }
+}
+
 export function stencil(parent,text,width,height,x,y,z,side,ink='#e9e6d6') {
   const canvas = document.createElement('canvas')
-  canvas.width = 1024
+  canvas.width = width<50?512:1024
   canvas.height = 128
   const ctx = canvas.getContext('2d')
   ctx.fillStyle = ink
   ctx.font = 'bold 106px monospace'
   ctx.textAlign = 'center'
-  ctx.fillText(text,512,101,980)
+  ctx.fillText(text,canvas.width/2,101,canvas.width*.96)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
@@ -21,6 +42,7 @@ export function stencil(parent,text,width,height,x,y,z,side,ink='#e9e6d6') {
   marking.position.set(x,y,z*side)
   marking.rotation.y = side<0?Math.PI:0
   parent.add(marking)
+  return marking
 }
 
 export async function loadSurfaces() {

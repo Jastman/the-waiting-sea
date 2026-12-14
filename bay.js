@@ -2,6 +2,7 @@ import { loadTracks, segments } from './tracks.js'
 import Papa from 'papaparse'
 import { createLab } from './lab.js'
 import { cesium, ionConfig } from './ion.js'
+import { sampleVoyage, activity, defaultTime, offshoreVisits, queueStart } from './voyages.js'
 import structures from './harbor-structures.json' with {type:'json'}
 import berths from './berths.json' with {type:'json'}
 
@@ -42,20 +43,21 @@ function vesselIcon() {
   return canvas
 }
 
-export async function createBay(notify,onSelect,setViews) {
+export async function createBay(notify,onSelect,setViews,chartShips) {
   const read = async path=>{
     if (path==='ion-config.json') return ionConfig()
     const r = await fetch('./'+path)
     if (!r.ok) throw new Error(`Cannot load ${path}: ${r.status}`)
     return path.endsWith('.csv') ? r.text() : r.json()
   }
-  const [C, land, csv, route, hours, fixes, fleet] = await Promise.all([
+  const [C, land, csv, route, hours, fixes, fleet, voyages] = await Promise.all([
     cesium(),read('shore.json'),read('ships.csv'),read('way-in.geojson'),read('october.json'),read('january.json'),read('fleet.json'),
+    read('voyages.json'),
   ])
   const visits = Papa.parse(csv,{header:true,skipEmptyLines:true}).data
   const color = C.Color.fromCssColorString
   const icon = vesselIcon()
-  let chosen = 0
+  let chosen = 0, snapshotTime
   const pos = C.Cartesian3.fromDegrees
   const viewer = new C.Viewer('map',{
     baseLayer:false,baseLayerPicker:false,animation:false,timeline:false,geocoder:false,
@@ -74,13 +76,18 @@ export async function createBay(notify,onSelect,setViews) {
   controls.minimumZoomDistance = 1500
   let tilted = false, current, tracks
   const reset = ()=>{
+    if (!tilted && ['simulation','queue'].includes(current?.[0])) {
+      camera.setView({destination:pos(-118.32,33.46,Math.max(145000,106000*innerWidth/innerHeight))})
+      scene.requestRender()
+      return
+    }
     if (current?.[0]==='fleet') {
       camera.setView({destination:pos(-118.2405,innerWidth<=760?33.754:33.748,Math.max(9600,5900*innerWidth/innerHeight))})
       scene.requestRender()
       return
     }
     const [lon,lat,range] = current?.[0]==='fixes' ? [-118.21,33.738,20000]
-      : current?.[0]==='visits' ? [-118.24,33.54,105000] : [-118.21,33.675,62000]
+      : ['visits','queue'].includes(current?.[0]) ? [-118.24,33.54,105000] : [-118.21,33.675,62000]
     if (tilted) {
       camera.lookAt(pos(lon,lat),new C.HeadingPitchRange(0,-Math.PI/4,range))
       camera.lookAtTransform(C.Matrix4.IDENTITY)
@@ -225,6 +232,9 @@ export async function createBay(notify,onSelect,setViews) {
         $('#ion').textContent = 'Connecting to ion…'
         const resource = await C.IonResource.fromAssetId(assetId,{accessToken})
         const tiles = await C.Cesium3DTileset.fromUrl(resource)
+        tiles.tileVisible.addEventListener(tile=>{
+          if (tile.content.pointsLength>0) $('#ion').dataset.loaded = 'true'
+        })
         tiles.style = new C.Cesium3DTileStyle({pointSize:'3.0'})
         tiles.tileFailed.addEventListener(()=>{
           if (!showCloud) return
@@ -244,6 +254,10 @@ export async function createBay(notify,onSelect,setViews) {
   }
   const data = new C.CustomDataSource('Bay reports')
   await viewer.dataSources.add(data)
+  const queue = offshoreVisits(visits).map(v=>({...v,
+    hoursToEntry:(Date.parse(v['Entered the harbour'])-Date.parse(queueStart))/3600000,
+  }))
+  const remaining = day=>queue.filter(v=>v.hoursToEntry>day*24)
   const filtered = index => visits.filter(v=>
     Number(v['First slowed'].slice(8,10))<=index+1 &&
     (!$('#kind').value || v.Type===$('#kind').value) &&
@@ -260,6 +274,10 @@ export async function createBay(notify,onSelect,setViews) {
   const selectedTracks = index => new Map([...byHour[index]].filter(
     ([,points])=>points.at(-1).speed >= $('#velocity').valueAsNumber))
   function metrics(key,index) {
+    if (key==='queue') {
+      const count = remaining(index).length
+      return [count,queue.length-count,'Still waiting','Entered']
+    }
     if (key==='hours') return [...hours[index],'In zone','Area fixes']
     if (key==='fixes') {
       const subset = selectedTracks(index)
@@ -290,11 +308,50 @@ export async function createBay(notify,onSelect,setViews) {
   fleet.forEach((ship,i)=>$('#mapShip').add(new Option(ship.name,i)))
   $('#mapShip').onchange = e=>choose(e.target.selectedIndex,true)
   function choose(index,zoom) {
-    onSelect(index)
-    locate(index,zoom)
+    locate(index,zoom,snapshotTime)
+    onSelect(index,snapshotTime)
+  }
+  const simulation = $('#chartSimulation')
+  let timer, lastUpdate
+  function stopSimulation() {
+    clearInterval(timer)
+  }
+  function drawSimulation(zoom=false) {
+    const now = performance.now()
+    const ships = chartShips((now-lastUpdate)/1000)
+    if (!ships) return stopSimulation()
+    lastUpdate = now
+    ships.forEach((v,i)=>{
+      const id = 'sim-'+i
+      const marker = data.entities.getById(id)
+      if (!marker) addShip(id,v,i===simulation.selectedIndex)
+      else {
+        marker.position = pos(v.lon,v.lat)
+        marker.billboard.rotation = -C.Math.toRadians(v.heading)
+      }
+    })
+    const ship = ships[simulation.selectedIndex]
+    if (zoom) camera.setView({destination:pos(ship.lon,ship.lat,5200)})
+    detail.hidden = false
+    detail.textContent = `${ship.name} · ${ship.phase}\n${ship.lat.toFixed(5)}° N · ${(-ship.lon).toFixed(5)}° W\n`+
+      (ship.wait?`${ship.wait.days} days waiting · ${ship.wait.port} · Sep 2021 visit`:'Simulated port traffic')
+    $('#mapnote').textContent = `${$('#watchStatus').textContent.split(' · ')[0]} elapsed · Select a ship to board in 3D`
+    scene.requestRender()
+  }
+  simulation.onchange = ()=>{
+    $('#watchShip').selectedIndex = simulation.selectedIndex
+    data.entities.removeAll()
+    drawSimulation(true)
   }
   viewer.screenSpaceEventHandler.setInputAction(({position})=>{
     const selected = scene.pick(position)?.id
+    if (current?.[0]==='simulation' && $('#lab').hidden) {
+      if (selected?.id?.startsWith('sim-')) {
+        simulation.selectedIndex = Number(selected.id.slice(4))
+        simulation.onchange()
+      }
+      return
+    }
     if (current?.[0]==='fleet' && $('#lab').hidden) {
       const index = fleet.findIndex(v=>selected?.id==='fleet-'+v.id)
       if (index>=0) choose(index,false)
@@ -315,11 +372,14 @@ export async function createBay(notify,onSelect,setViews) {
   }
   $('#tilt').onclick = ()=>perspective(!tilted)
   function update(key,index,report) {
+    stopSimulation()
     const changed = current?.[0]!==key
     current = [key,index,report]
-    if (key==='fleet' && tilted) return perspective(false)
+    const flat = key==='fleet' || key==='simulation'
+    if (flat && tilted) return perspective(false)
+    simulation.hidden = key!=='simulation'
     $('#mapShip').hidden = key!=='fleet'
-    $('#tilt').hidden = key==='fleet'
+    $('#tilt').hidden = flat
     refreshCloud()
     if (changed) reset()
     const scale = $('#height').valueAsNumber
@@ -332,9 +392,18 @@ export async function createBay(notify,onSelect,setViews) {
     $('#knots').textContent = `${$('#velocity').value} kn`
     $('#threshold').textContent = `${$('#minimum').value} d`
     $('#factor').textContent = `${scale}×`
+    if (key==='simulation') {
+      const picker = $('#watchShip')
+      simulation.replaceChildren(...Array.from(picker.options,o=>o.cloneNode(true)))
+      simulation.selectedIndex = picker.selectedIndex
+      data.entities.removeAll()
+      lastUpdate = performance.now()
+      drawSimulation(true)
+      timer = setInterval(drawSimulation,250)
+      return
+    }
     if (key==='fleet') {
-      viewer.clock.currentTime = C.JulianDate.fromIso8601('2024-01-01T00:05:00Z')
-      locate(chosen,false)
+      locate(chosen,false,snapshotTime)
       return
     }
     const stamp = $('time').dateTime
@@ -350,7 +419,15 @@ export async function createBay(notify,onSelect,setViews) {
         pixelSize:9,color:color(ink),outlineColor:color('#122431'),outlineWidth:1,
       }})
     }
-    if (key==='visits') {
+    if (key==='queue') {
+      const waiting = remaining(index)
+      for (const v of waiting) {
+        const hours = v.hoursToEntry-index*24
+        column(+v['Waited at lon'],+v['Waited at lat'],hours*22*scale,300,
+          hours<=24?'#ffac68':'#a6dbdc',`${v.Ship} · ${v.Port}\nEntry ${v['Entered the harbour'].slice(5,16).replace('T',' ')} PDT · ${v.Gate}`)
+      }
+      $('#mapnote').textContent = `Sep 15 group only · Median stops · ${waiting.length?'Orange enters within 24 h':'All 55 entered'}${tilted?' · Height = time left':''}`
+    } else if (key==='visits') {
       for (const f of route.features) {
         const coords = f.geometry.coordinates
         if (f.geometry.type==='LineString') add({polyline:line(coords.flat(),'#e5dbb4ad',2),description:'Representative approach via Queens Gate · 160.1 km'})
@@ -427,15 +504,8 @@ export async function createBay(notify,onSelect,setViews) {
       event.target.value = ''
     }
   }
-  function locate(index,closeup) {
-    chosen = index
-    $('#mapShip').selectedIndex = index
-    const ship = fleet[index]
-    if (closeup) camera.setView({destination:pos(ship.lon,ship.lat,3600)})
-    data.entities.removeAll()
-    fleet.forEach((v,i)=>{
-      const active = i===index
-      data.entities.add({id:'fleet-'+v.id,position:pos(v.lon,v.lat),
+  function addShip(id,v,active) {
+      data.entities.add({id,position:pos(v.lon,v.lat),
         billboard:{image:icon,width:active?29:23,height:active?29:23,
           scaleByDistance:new C.NearFarScalar(1800,1.2,10500,.62),
           color:color(active?'#ffac68':'#b9f4f1'),rotation:-C.Math.toRadians(v.heading),
@@ -443,8 +513,27 @@ export async function createBay(notify,onSelect,setViews) {
         label:active?{text:v.name,font:'bold 13px monospace',showBackground:true,backgroundColor:color('#193838'),
           pixelOffset:new C.Cartesian2(0,-29),disableDepthTestDistance:Infinity}:undefined,
       })
+  }
+  function locate(index=chosen,closeup,at) {
+    chosen = index
+    $('#mapShip').selectedIndex = index
+    const vessel = fleet[index]
+    const track = voyages[vessel.id]
+    snapshotTime = at!=null && sampleVoyage(track,at)?at:defaultTime(track)
+    viewer.clock.currentTime = C.JulianDate.fromDate(new Date(snapshotTime*1000))
+    const snapshot = fleet.map(v=>{
+      const fix = sampleVoyage(voyages[v.id],snapshotTime)
+      return fix && {...v,...fix}
     })
-    const description = `${ship.name} · Cargo ship\n${ship.length} × ${ship.beam} m · Draft ${ship.draft} m\nFirst fix · ${new Date(ship.time*1000).toISOString().slice(11,19)} UTC`
+    const ship = snapshot[index]
+    if (closeup || ship.lat<33.725 || ship.lon< -118.28 || ship.lon> -118.19) {
+      camera.setView({destination:pos(ship.lon,ship.lat,3600)})
+    }
+    data.entities.removeAll()
+    snapshot.forEach((v,i)=>{
+      if (v) addShip('fleet-'+v.id,v,i===index)
+    })
+    const description = `${ship.name} · ${ship.tanker?'Tanker':'Container ship'} · ${activity(ship)}\n${ship.length} × ${ship.beam} m · Draft ${ship.draft} m\n${ship.interpolated?'Interpolated':'AIS fix'} · ${new Date(ship.time*1000).toISOString().slice(11,19)} UTC`
     $('#mapnote').textContent = 'Jan 1, 2024 · Select a ship · Switch to 3D to explore'
     detail.textContent = `${description}\n${ship.lat.toFixed(5)}° N · ${(-ship.lon).toFixed(5)}° W`
     detail.hidden = false
@@ -459,6 +548,7 @@ export async function createBay(notify,onSelect,setViews) {
     reset()
     update(...current)
   },hide:()=>{
+    stopSimulation()
     chartFill.show = data.show = entities.show = false
     if (cloud) cloud.show = false
   }})
@@ -521,5 +611,5 @@ export async function createBay(notify,onSelect,setViews) {
       notify(new Error('Could not open Google Photorealistic 3D Tiles. Check ion asset 2275207.'))
     }
   }
-  return {update,hours,metrics,locate,lab,openScan,closeScan,flat:()=>perspective(false)}
+  return {update,hours,metrics,locate,lab,openScan,closeScan,stopSimulation,flat:()=>perspective(false)}
 }

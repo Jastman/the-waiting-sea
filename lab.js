@@ -417,7 +417,7 @@ export async function createLab({C,viewer,read,notify,byHour,fixes,fleet,hide,re
       const text = [...lines,survey.label].join('\n').replaceAll('&','&amp;').replaceAll('<','&lt;')
       download('voyage-brief.html',`<!doctype html><meta charset="utf-8"><title>Voyage brief</title>
         <style>body{max-width:730px;margin:auto;font:13px system-ui}img{width:100%;max-height:36vh;object-fit:contain;background:#102b3a}pre{white-space:pre-wrap} @page{margin:12mm}</style>
-        <h1>Soundings · ${study.selectedOptions[0].text}</h1>
+        <h1>Port of LA · ${study.selectedOptions[0].text}</h1>
         <p>OOCL POLAND · 1 Jan 2024 · ${stamp(Number(slider.value))} UTC</p>
         <img alt="Cesium view" src="${scene.canvas.toDataURL()}"><pre>${text}</pre>
         <p>${$('#profileLabel').textContent} · ${stamp(start)} – ${stamp(end)}</p><img alt="Track profile" src="${profile.toDataURL()}">

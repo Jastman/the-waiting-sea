@@ -1,9 +1,8 @@
-import { createIcons, Waves, CloudSun, Info, Maximize, Play, Pause, X, Box, Plus, Minus, LocateFixed, Upload } from 'lucide'
+import { createIcons, CloudSun, Info, Maximize, Play, Pause, X, Plus, Minus, LocateFixed, Upload, Volume2, VolumeX } from 'lucide'
 import { weatherController } from './weather.js'
 import { ionConfig } from './ion.js'
-import { Compass, Volume2, VolumeX } from 'lucide'
 
-const icons = { Waves, CloudSun, Info, Maximize, Play, Pause, X, Box, Plus, Minus, LocateFixed, Upload, Compass, Volume2, VolumeX }
+const icons = { CloudSun, Info, Maximize, Play, Pause, X, Plus, Minus, LocateFixed, Upload, Volume2, VolumeX }
 const $ = selector => document.querySelector(selector)
 const reports = [
   [18, 70, 97-70, 'Port Technology', 'https://www.porttechnology.org/news/shipping/southern-california-more-records-broken-as-vessels-at-anchor-reaches-triple-figures/'],
@@ -146,6 +145,12 @@ function setViews(flat) {
   $('#models').setAttribute('aria-pressed',!flat)
   $('#chart').setAttribute('aria-pressed',flat)
 }
+function showPanels(visible) {
+  document.body.classList.toggle('panelsHidden',!visible)
+  $('#fold').setAttribute('aria-expanded',visible)
+  $('#fold').textContent = visible?'Hide panels':'Show panels'
+}
+$('#fold').onclick = ()=>showPanels($('#fold').getAttribute('aria-expanded')!=='true')
 function mode(map, flying=false) {
   bay?.closeScan()
   bay?.lab.close()
@@ -155,6 +160,8 @@ function mode(map, flying=false) {
   document.body.dataset.mode = flying?'flight':map?'map':'harbor'
   $('#explore').setAttribute('aria-pressed',map || flying)
   $('#views').hidden = !map && !flying
+  $('#fold').hidden = $('#views').hidden
+  showPanels(true)
   $('#scene').setAttribute('aria-pressed',!map && !flying)
   $('#layers').hidden = !map || !bay
   setViews(map)

@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Raycaster, Vector3 } from 'three'
+import { Group, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import Papa from 'papaparse'
 import { trafficSchedule, waitingFleet } from './marine.js'
+import { createCrew } from './crew.js'
+import { shipCompany, terminalCompany } from './workforce.js'
 import { portCall, transfer, stepPose, hipLevel } from './terminal.js'
 
 async function terminalScene() {
@@ -12,6 +14,68 @@ async function terminalScene() {
   const {scene} = await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'')
   return scene
 }
+
+test('operators stay with their controls and a distant rig can move to the ship',async ()=>{
+  const kit = await terminalScene()
+  const crew = createCrew((name,parent)=>{
+    const mesh = kit.getObjectByName(name).clone()
+    parent.add(mesh)
+    return mesh
+  })
+  const trolley = new Group(), ship = new Group()
+  const driver = {id:0,seed:0,team:{shore:true}}
+  crew.crane(trolley,5.56,-3.16,0,()=>driver)
+  crew.aboard(ship)
+  ship.position.x = 500
+  const camera = {position:new Vector3(2,0,10)}
+  crew.update(camera,0)
+  const operator = trolley.getObjectByName('Worker')
+  const control = trolley.getObjectByName('Console')
+  const position = mesh=>mesh.getWorldPosition(new Vector3())
+  const before = position(operator)
+  trolley.updateMatrixWorld()
+  const ray = new Raycaster(before.clone().add(new Vector3(0,1.2,3)),new Vector3(0,0,-1))
+  assert.equal(crew.pick(ray),driver)
+  const grip = operator.getObjectByName('Glove')
+  const hand = grip.localToWorld(new Vector3(.01,-.32,0))
+  const stick = control.localToWorld(new Vector3(.417,1.195,-.241))
+  assert.ok(hand.distanceTo(stick)<.06)
+  trolley.position.z -= 27
+  crew.update(camera,10)
+  assert.equal(position(operator).z,before.z-27)
+  assert.equal(operator.parent,control.parent)
+  camera.position.set(420,43,24)
+  crew.update(camera,11)
+  assert.equal(ship.getObjectByName('Worker'),operator)
+  assert.equal(trolley.getObjectByName('Worker'),undefined)
+  assert.equal(crew.pick(ray),undefined)
+  assert.equal(operator.getObjectByName('Thigh').rotation.z,-.135)
+})
+
+test('reusing a rig restores the correct face, uniform, rank and protective equipment',async ()=>{
+  const kit = await terminalScene()
+  const crew = createCrew((name,parent)=>{
+    const part = kit.getObjectByName(name).clone()
+    parent.add(part)
+    return part
+  })
+  const vessel = shipCompany(20,'Carrier')
+  const master = vessel.at('master')
+  const rig = crew.person(new Group(),master)
+  const face = [...rig.head.morphTargetInfluences]
+  assert.equal(rig.rank.geometry,kit.getObjectByName('Rank4').geometry)
+  assert.equal(rig.hat.geometry,kit.getObjectByName('MasterCap').geometry)
+  assert.ok(rig.limbs.every(l=>l.hand.visible))
+  crew.identity(rig,vessel.at('bosun'))
+  assert.notDeepEqual(rig.head.morphTargetInfluences,face)
+  assert.equal(rig.body.geometry,kit.getObjectByName('DeckJacket').geometry)
+  assert.ok(!rig.rank.visible && rig.protection.every(mesh=>mesh.visible))
+  crew.identity(rig,terminalCompany(0,'Pier T',true).at('walk4'))
+  assert.equal(rig.hat.geometry,kit.getObjectByName('Hardhat').geometry)
+  crew.identity(rig,master)
+  assert.deepEqual(rig.head.morphTargetInfluences,face)
+  assert.ok(rig.rank.visible && rig.protection.every(mesh=>!mesh.visible))
+})
 
 test('the exported apron joins Pier T along its back and sides and leaves West Basin open',async ()=>{
   const scene = await terminalScene()

@@ -56,3 +56,10 @@ for u in (.09,.39,.61,.91):
 for v in (.08,.24,.41,.57,.74,.91):
     door -= 34*(abs(y-v)<.022)
 save('corrugated',np.hstack([steel,door]))
+
+# Eight pixels per crossed yarn. Fine grain tiles independently on skin.
+warp = np.cos(2*np.pi*x*128)
+weft = np.cos(2*np.pi*y*128)
+twill = np.where((np.floor(x*128)+np.floor(y*128))%3,warp,weft)
+save('twill',213+grain*8+twill*24+noise(16,16)*6+noise(75,72)*6)
+save('pores',236+grain*5+noise(228,228)*8+noise(37,36)*4-42*(noise(391,397)>1.7))

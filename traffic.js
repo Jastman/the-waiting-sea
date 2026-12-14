@@ -2,12 +2,13 @@ import * as T from 'three/webgpu'
 import Papa from 'papaparse'
 import berths from './berths.json' with {type:'json'}
 import { localPoint, trafficSchedule, waitingFleet } from './marine.js'
+import { shipCompany } from './workforce.js'
 
 const $ = selector=>document.querySelector(selector)
 const up = new T.Vector3(0,1,0)
 const wrap = angle=>Math.atan2(Math.sin(angle),Math.cos(angle))
 
-export function createTraffic(kit,template,site,serviceShip,visits,berthWork) {
+export function createTraffic(kit,template,site,serviceShip,visits,aboard,berthWork,quays,portCall) {
   const chart = kit.getObjectByName('Shore').userData
   const group = new T.Group()
   group.visible = false
@@ -17,7 +18,8 @@ export function createTraffic(kit,template,site,serviceShip,visits,berthWork) {
   const sailing = fleet.slice()
   for (const [name,[x,z,yaw]] of Object.entries(chart.quays)) {
     const position = new T.Vector3(x+23*Math.sin(yaw),0,z+23*Math.cos(yaw))
-    fleet.push({name,gate:'Alongside',length:295,sample:()=>({position,yaw,speed:0,phase:'Cargo transfer'})})
+    const quay = quays.find(q=>q.name===name)
+    fleet.push({name,gate:'Alongside',length:295,sample:()=>({position,yaw,speed:0,phase:`Cargo transfer · ${quay.phase}`})})
   }
   fleet.push(...waitingFleet(chart,Papa.parse(visits,{header:true}).data))
   const distant = kit.getObjectByName('TrafficHull')
@@ -26,6 +28,8 @@ export function createTraffic(kit,template,site,serviceShip,visits,berthWork) {
     const hull = (vessel.tanker?kit.getObjectByName('Tanker'):template).clone()
     hull.rotation.set(0,0,0)
     hull.position.set(0,0,0)
+    vessel.company = shipCompany(20+index,vessel.name,vessel.tanker)
+    aboard(hull,vessel.tanker,()=>vessel.company)
     model.addLevel(hull,0)
     if (!vessel.tanker) model.addLevel(distant.clone(),1250,.12)
     model.scale.setScalar(vessel.length/295)
@@ -40,9 +44,10 @@ export function createTraffic(kit,template,site,serviceShip,visits,berthWork) {
     dock.add(new Option(`${name} · ${lat.toFixed(4)}° N ${(-lon).toFixed(4)}° W`,dock.length))
   }
   const last = new T.Vector3(), center = new T.Vector3()
-  let lastYaw = 0, attached = false, selected = fleet[0]
+  let lastYaw = 0, attached = false, selected = fleet[0], alongside
   function update(seconds) {
     berthWork(seconds)
+    alongside = undefined
     let service
     for (const vessel of fleet) {
       const pose = vessel.sample(seconds)
@@ -57,7 +62,18 @@ export function createTraffic(kit,template,site,serviceShip,visits,berthWork) {
         }
       } else {
         service = pose.service
+        alongside = vessel.company
         serviceShip.userData.watchIndex = model.userData.watchIndex
+      }
+      const clock = Math.floor(seconds)
+      const {company} = vessel
+      if (company.now!==clock) {
+        if (sailing.includes(vessel)) {
+          for (let tick=company.now+1;tick<=clock;tick++) {
+            const sample = vessel.sample(tick)
+            company.sail(tick,sample.phase??portCall(sample.service).phase)
+          }
+        } else company.sail(clock,pose.phase)
       }
       vessel.pose = pose
     }
@@ -130,5 +146,13 @@ export function createTraffic(kit,template,site,serviceShip,visits,berthWork) {
     picker.selectedIndex = obj.userData.watchIndex
     picker.onchange()
   }
-  return {group,update,follow,release,bind,pick,sailing}
+  function serviceAt(tick) {
+    for (const ship of sailing) {
+      if (ship.gate!=='Queens Gate') continue
+      const {service} = ship.sample(tick)
+      if (service!==undefined) return service
+    }
+  }
+  return {group,update,follow,release,bind,pick,sailing,fleet,serviceAt,
+    get selected(){return selected.company},get alongside(){return alongside}}
 }

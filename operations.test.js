@@ -16,6 +16,14 @@ test('the terminal can be explored, paused and scrubbed separately from AIS',asy
   page.on('console',m=>{ if(m.type()==='error') errors.push(m.text().slice(0,350)) })
   await page.goto('http://127.0.0.1:4194')
   await page.click('#explore')
+  await page.click('#shipCrew')
+  assert.equal(await page.textContent('#rank'),'Master')
+  await page.fill('#findCrew','engine cadet')
+  await page.click('#supervisor button')
+  assert.equal(await page.textContent('#rank'),'Chief engineer')
+  await page.click('#visit')
+  await page.waitForFunction(()=>document.querySelector('#visit').textContent==='Leave workstation')
+  await page.click('#closeLedger')
   await page.click('#enterTerminal',{timeout:60000})
   assert.equal(await page.textContent('#shiftPlay'),'Play')
   assert.ok(await page.isHidden('#fleetPanel'))
@@ -24,7 +32,8 @@ test('the terminal can be explored, paused and scrubbed separately from AIS',asy
   await page.click('#shiftPlay')
   for (const [view,value,phase] of [
     ['basin',12,'Inbound approach'],['overview',36,'Alongside'],['crane',66,'Crossing the quay'],
-    ['truck',92,'Releasing cargo'],['crew',105,'Trucks outbound'],['yard',120,'Vessel departure'],
+    ['truck',92,'Releasing cargo'],['crew',105,'Trucks outbound'],['wing',14,'Inbound approach'],
+    ['driver',90,'Lowering to chassis'],['cab',65,'Crossing the quay'],['yard',120,'Vessel departure'],
   ]) {
     await page.evaluate(([view,value])=>{
       const slider = document.querySelector('#shiftTime')
@@ -38,12 +47,32 @@ test('the terminal can be explored, paused and scrubbed separately from AIS',asy
     if (view==='crane') {
       assert.deepEqual(await page.locator('.hoists output').allTextContents(),['Lifting','Traversing','Lowering'])
     }
+    if (view==='cab') {
+      await page.click('#fold')
+      assert.ok(await page.isHidden('#terminalPanel'))
+      await page.click('#fold')
+      assert.ok(await page.isVisible('#terminalPanel'))
+      assert.equal(await page.inputValue('#terminalView'),'cab')
+    }
     if (process.env.CAPTURE) {
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
       await page.screenshot({path:`preview.port-${view}.jpg`,timeout:60000})
     }
     assert.equal(Number(await page.inputValue('#shiftTime')),value)
   }
+  await page.click('[data-seek="52"]')
+  await page.click('#portCrew')
+  assert.match(await page.textContent('#assignment'),/Lifting/)
+  await page.click('#visit')
+  await page.click('#shiftPlay')
+  await page.waitForFunction(()=>document.querySelector('#assignment').textContent.includes('Traversing'))
+  await page.click('#shiftPlay')
+  await page.click('#closeLedger')
+  await page.evaluate(()=>{
+    const slider = document.querySelector('#shiftTime')
+    slider.value = 120
+    slider.dispatchEvent(new Event('input'))
+  })
   await page.click('#watchToggle')
   assert.equal(await page.inputValue('#shiftSpeed'),'1')
   await page.selectOption('#watchShip',{label:'Main Channel 2 · Angels Gate'})
@@ -55,6 +84,14 @@ test('the terminal can be explored, paused and scrubbed separately from AIS',asy
   await page.click('#shiftPlay')
   await page.selectOption('#watchShip',{label:'V093 · Tanker'})
   await page.waitForFunction(()=>document.querySelector('#watchStatus').textContent.includes('Waiting'))
+  await page.click('#portCrew')
+  assert.equal(await page.locator('#company option').count(),80)
+  assert.match(await page.textContent('#company option:checked'),/V093/)
+  await page.fill('#findCrew','pump operator')
+  assert.equal(await page.textContent('#rank'),'Pump operator')
+  await page.selectOption('#company',{index:1})
+  assert.equal(await page.textContent('#rank'),'Terminal director')
+  await page.click('#closeLedger')
   await page.selectOption('#watchBerth',{index:1})
   assert.equal(await page.inputValue('#watchView'),'free')
   await page.click('#watchToggle')

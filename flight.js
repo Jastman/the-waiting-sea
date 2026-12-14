@@ -1,11 +1,12 @@
 import * as T from 'three/webgpu'
-import { int, mrt, output, pass, uniform, vec3, vec4, velocity } from 'three/tsl'
+import { dot, int, mix, mrt, output, pass, uniform, vec3, vec4, velocity } from 'three/tsl'
 import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js'
 import { createOcean } from './ocean.js'
 import { createTerminal } from './terminal.js'
+import { personnel } from './ledger.js'
 import { addBackdrop } from './terrain.js'
 import { loadSurfaces, stencil } from './surfaces.js'
 import SunCalc from 'suncalc'
@@ -53,7 +54,6 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     ship.scale.set(v.length/295,v.beam/42,v.beam/42)
     for (const side of [-1,1]) stencil(ship,v.name,45,4.7,39,11.2,21.04,side)
     ship.traverse(mesh=>{
-      mesh.userData.index = i
       if (mesh.material?.name==='14212c') {
         mesh.material = mesh.material.clone()
         mesh.material.color.set(hulls[i])
@@ -65,7 +65,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   template.removeFromParent()
   port.children.find(o=>o.name.startsWith('Distant_freighters'))?.removeFromParent()
   port.children.find(o=>o.name.startsWith('Terminal'))?.removeFromParent()
-  const terminal = createTerminal(kit,template,surfaces,fleet[0],visits)
+  const terminal = createTerminal(kit,template,surfaces,fleet[0],visits,carriers,fleet)
   scene.add(terminal.site)
   $('#fleetPanel').hidden = false
   $('#fleetPanel details').open = innerWidth>760
@@ -143,6 +143,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   controls.maxPolarAngle = Math.PI*.61
   const keys = new Set()
   let active = 0, harbor = false
+  const ledger = personnel(terminal,camera,controls,scene,relight,jump)
   function showFleet() {
     carriers.forEach((ship,i)=>{
       ship.visible = !terminal.root.visible && (i===active || (!harbor && $('#neighbors').checked))
@@ -163,8 +164,12 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     sun.shadow.needsUpdate = true
     canvas.focus()
   }
-  terminal.traffic.bind(camera,controls,relight)
+  terminal.traffic.bind(camera,controls,()=>{
+    terminal.releaseCrew()
+    relight()
+  })
   function switchTerminal(enabled) {
+    ledger.close()
     terminal.root.visible = enabled
     terminal.traffic.group.visible = enabled && !$('#watch').hidden
     showFleet()
@@ -175,7 +180,11 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     if (enabled) {
       terminal.update(0)
       focusTerminal()
-    } else jump(active)
+    } else {
+      terminal.releaseCrew()
+      controls.minDistance = 6
+      jump(active)
+    }
   }
   $('#enterTerminal').onclick = ()=>switchTerminal(true)
   $('#leaveTerminal').onclick = ()=>switchTerminal(false)
@@ -210,6 +219,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     const ship = fleet[active]
     $('#replayShip').hidden = ship.id!==107
     const {length,beam,draft,speed,peak,reports,lat,lon,heading} = ship
+    $('#footprint').setAttribute('transform',`translate(8 34) scale(${length/399} ${beam/54})`)
     const activity = peak===0 ? 'All reports showed zero speed.' : `Peak reported speed: ${peak} kn.`
     $('#shipDescription').textContent = `Cargo ship with ${reports} AIS reports in the bay on January 1. ${activity}`
     $('#dimensions').replaceChildren()
@@ -237,6 +247,15 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   canvas.addEventListener('click',e=>{
     if (press.distanceTo(new T.Vector2(e.clientX,e.clientY))>5) return
     raycaster.setFromCamera(new T.Vector2(e.clientX/canvas.clientWidth*2-1,1-e.clientY/canvas.clientHeight*2),camera)
+    if (ledger.indoors) return
+    if (!harbor) {
+      const agent = terminal.staff.pick(raycaster)
+      if (agent) {
+        if (document.body.classList.contains('panelsHidden')) $('#fold').click()
+        return ledger.open(agent)
+      }
+      ledger.close()
+    }
     if (terminal.root.visible) {
       if (terminal.traffic.group.visible) terminal.traffic.pick(raycaster)
       return
@@ -244,15 +263,19 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     const hit = raycaster.intersectObjects(carriers.filter(ship=>ship.visible))[0]
     if (hit) {
       if (harbor) return $('#inspect').click()
-      jump(hit.object.userData.index)
+      let vessel = hit.object
+      while (vessel.parent!==port) vessel = vessel.parent
+      jump(carriers.indexOf(vessel))
       $('#fleetPanel details').open = true
     }
   })
   $('#resetFlight').onclick = ()=>{
+    ledger.close()
     reset()
     canvas.focus()
   }
   $('#sunView').onclick = ()=>{
+    ledger.close()
     const direction = sun.position.clone().sub(sun.target.position).setY(0).normalize()
     // Look down the sun path from beside the ship, not through its deck.
     const length = fleet[active].length
@@ -264,10 +287,13 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     canvas.focus()
   }
   window.addEventListener('keydown',e=>{
+    if (e.key==='Escape') ledger.close()
     if (document.body.dataset.mode==='map' || document.querySelector('dialog[open],input:focus,select:focus')) return
     if (!e.ctrlKey && !e.metaKey && ['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft'].includes(e.code)) {
       e.preventDefault()
       keys.add(e.code)
+      ledger.release()
+      terminal.releaseCrew()
       if (terminal.traffic.group.visible) terminal.traffic.release()
     }
   })
@@ -294,12 +320,20 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   beauty.setMRT(mrt({output,velocity}))
   const shutter = uniform(0)
   const motion = beauty.getTextureNode('velocity').xy.mul(shutter).clamp(-.035,.035)
-  post.outputNode = motionBlur(beauty.getTextureNode('output'),motion,int(8))
+  // Keep detail in dark hull plating and take the chroma out of hard sun.
+  const exposure = motionBlur(beauty.getTextureNode('output'),motion,int(8)).rgb
+  const grey = dot(exposure,vec3(.2126,.7152,.0722))
+  const negative = mix(vec3(grey),exposure,.72).mul(vec3(1.04,1.01,.94))
+  post.outputNode = vec4(negative.add(vec3(.009,.014,.016)),1)
   const blur = $('#blur')
   blur.checked = !matchMedia('(prefers-reduced-motion: reduce)').matches
   let resolution = 1
+  const flightStatus = $('#flightStatus')
   function resize() {
     if (!canvas.clientHeight) return
+    const hint = innerWidth<=760?'Drag to orbit · Pinch to zoom · Two fingers to pan':
+      'Drag to orbit · Right-drag to pan · Scroll to zoom · WASD to move · Q / E down / up'
+    if (flightStatus.textContent!==hint) flightStatus.textContent = hint
     const previousDistance = framingDistance()
     camera.aspect = canvas.clientWidth/canvas.clientHeight
     // Keep the bow visible beside the open ship card on smaller desktops.
@@ -308,15 +342,22 @@ export async function createFlight(canvas,onSelect,locate,notify) {
       controls.maxDistance = Math.max(1600,distance*1.25)
       camera.position.sub(controls.target).multiplyScalar(distance/previousDistance).add(controls.target)
       camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,innerWidth>760?-.14*canvas.clientWidth:0,-.06*canvas.clientHeight,canvas.clientWidth,canvas.clientHeight)
+    } else if (document.body.classList.contains('panelsHidden')) {
+      camera.clearViewOffset()
     } else if (innerWidth>760) {
       const panel = terminal.root.visible?$('#terminalPanel'):$('#fleetPanel')
       camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,panel.offsetWidth/2,0,canvas.clientWidth,canvas.clientHeight)
+    } else if (innerHeight>540) {
+      const panel = terminal.root.visible?$('#terminalPanel'):$('#fleetPanel')
+      const center = (document.querySelector('header').offsetHeight+panel.getBoundingClientRect().top)/2
+      camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,0,canvas.clientHeight/2-center,canvas.clientWidth,canvas.clientHeight)
     } else camera.clearViewOffset()
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.25)*resolution)
     renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
   }
-  new ResizeObserver(resize).observe(canvas)
+  const layout = new ResizeObserver(resize)
+  for (const element of [canvas,$('#terminalPanel'),$('#fleetPanel')]) layout.observe(element)
   $('#fleetPanel details').ontoggle = resize
   const anchor = new T.Vector3()
   const inspect = $('#inspect')
@@ -339,6 +380,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     move(dt)
     if (terminal.root.visible) {
       terminal.update(terminal.traffic.group.visible?elapsed:weatherDt)
+      terminal.followCrew(camera,controls)
       if (terminal.traffic.group.visible) {
         terminal.traffic.follow(camera,controls)
         forward.subVectors(controls.target,sun.target.position)
@@ -347,6 +389,8 @@ export async function createFlight(canvas,onSelect,locate,notify) {
       }
       sun.shadow.needsUpdate = true
     }
+    ledger.update()
+    terminal.updateStaff(camera,now/1000)
     sky.position.copy(camera.position)
     clouds.offset.value.addScaledVector(wind,weatherDt)
     rain(camera.position,wind,rainfall,weatherDt)
@@ -365,7 +409,6 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     setWeather,
     start(index,terminalMode,landing) {
       harbor = landing
-      $('#flightStatus').textContent = 'Drag to orbit · Right-drag to pan · Pinch or scroll to zoom · WASD to move · Q / E down / up'
       active = index
       resize()
       switchTerminal(terminalMode)
@@ -373,6 +416,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
       renderer.setAnimationLoop(frame)
     },
     stop() {
+      ledger.close()
       renderer.setAnimationLoop(null)
       keys.clear()
     },

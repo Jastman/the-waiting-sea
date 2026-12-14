@@ -2,6 +2,8 @@ import { loadTracks, segments } from './tracks.js'
 import Papa from 'papaparse'
 import { createLab } from './lab.js'
 import { cesium, ionConfig } from './ion.js'
+import structures from './harbor-structures.json' with {type:'json'}
+import berths from './berths.json' with {type:'json'}
 
 const $ = selector => document.querySelector(selector)
 
@@ -63,9 +65,10 @@ export async function createBay(notify,onSelect,setViews) {
     mapMode2D:C.MapMode2D.ROTATE,
   })
   const {scene,camera,entities} = viewer
-  scene.globe.baseColor = color('#102b3a')
+  const waterInk = '#102e40', landInk = '#31525b'
+  scene.globe.baseColor = color(waterInk)
   scene.globe.showGroundAtmosphere = false
-  scene.backgroundColor = color('#102b3a')
+  scene.backgroundColor = color(waterInk)
   const controls = scene.screenSpaceCameraController
   controls.maximumZoomDistance = 280000
   controls.minimumZoomDistance = 1500
@@ -90,19 +93,83 @@ export async function createBay(notify,onSelect,setViews) {
   const line = (points,stroke,width=1)=>({
     positions:C.Cartesian3.fromDegreesArray(points),width,material:color(stroke),granularity:C.Math.toRadians(.05),
   })
-  const polygons = []
-  for (const ring of land) {
-    const points = ring.flat()
-    polygons.push(entities.add({
-      polygon:{hierarchy:C.Cartesian3.fromDegreesArray(points),height:0,material:color('#375760')},
-      polyline:line(points,'#87a4a7',1.4),
+  const chartMarks = []
+  const fills = []
+  function printArea(points,ink,height) {
+    fills.push(new C.GeometryInstance({
+      geometry:C.PolygonGeometry.fromPositions({
+        positions:C.Cartesian3.fromDegreesArray(points),height,
+        vertexFormat:C.PerInstanceColorAppearance.FLAT_VERTEX_FORMAT,
+      }),
+      attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(color(ink))},
     }))
   }
+  for (const ring of land) {
+    const points = ring.flat()
+    printArea(points,landInk,0)
+    chartMarks.push(entities.add({polyline:line(points,'#96bcbc',1.45)}))
+  }
+  for (const [kind,,,ring] of structures) {
+    printArea(ring.flat(),kind==='BRIDGE'?'#abc0b6':'#4b6b70',1)
+  }
+  // Print the chart in flat ink, without Cesium's time-dependent sun shading.
+  const chartFill = scene.primitives.add(new C.Primitive({
+    geometryInstances:fills,allowPicking:false,
+    appearance:new C.PerInstanceColorAppearance({flat:true,translucent:false}),
+  }))
+  for(let x=-119.5;x<-117;x+=.05) chartMarks.push(entities.add({polyline:line([x,32.5,x,34.7],'#b1cbd32d')}))
+  for(let y=32.5;y<34.7;y+=.05) chartMarks.push(entities.add({polyline:line([-119.5,y,-117,y],'#b1cbd32d')}))
+  for (const [lon,lat,text,limit] of [
+    [-118.29,33.741,'SAN PEDRO'],[-118.18,33.785,'LONG BEACH'],[-118.09,33.74,'SEAL BEACH'],
+    [-118.36,33.8,'TORRANCE'],[-118.13,33.62,'San Pedro Bay'],
+    [-118.242,33.759,'PIER T',21000],[-118.258,33.733,'PIER 400',21000],
+    [-118.258,33.751,'TERMINAL ISLAND',21000],[-118.235,33.748,'West Basin',19000],
+    [-118.271,33.724,'Main Channel',13000],
+  ]) {
+    const water = text!==text.toUpperCase()
+    chartMarks.push(entities.add({position:pos(lon,lat,30),label:{
+      text,font:water?'italic 20px Georgia':'600 15px "Barlow Condensed", sans-serif',
+      fillColor:color(water?'#a2d3df':'#e2ebe6'),outlineColor:color(water?waterInk:landInk),
+      outlineWidth:3,style:C.LabelStyle.FILL_AND_OUTLINE,
+      disableDepthTestDistance:Infinity,distanceDisplayCondition:new C.DistanceDisplayCondition(0,limit??180000),
+      scaleByDistance:new C.NearFarScalar(10000,1.1,100000,.72),
+    }}))
+  }
+  for (const [number,lon,lat] of berths) {
+    chartMarks.push(entities.add({position:pos(lon,lat,3),label:{
+      text:number,font:'12px monospace',fillColor:color('#ffd09e'),
+      outlineColor:color(waterInk),outlineWidth:3,style:C.LabelStyle.FILL_AND_OUTLINE,
+      distanceDisplayCondition:new C.DistanceDisplayCondition(0,3400),
+      disableDepthTestDistance:Infinity,
+    }}))
+  }
+  const scale = $('#chartScale'), compass = scale.querySelector('svg')
+  const scaleText = scale.querySelector('output'), bar = scale.querySelector('i')
+  const measure = new C.EllipsoidGeodesic()
+  scene.postRender.addEventListener(()=>{
+    scale.hidden = scene.mode!==C.SceneMode.SCENE2D || !entities.show
+    if (scale.hidden) return
+    const {clientWidth:w,clientHeight:h} = scene.canvas
+    const a = camera.pickEllipsoid(new C.Cartesian2(w/2,h/2))
+    const b = camera.pickEllipsoid(new C.Cartesian2(w/2+100,h/2))
+    if (!a || !b) {
+      scale.hidden = true
+      return
+    }
+    measure.setEndPoints(C.Cartographic.fromCartesian(a),C.Cartographic.fromCartesian(b))
+    const nm = measure.surfaceDistance/1852
+    const length = [50,20,10,5,2,1,.5,.2,.1,.05,.02,.01].find(n=>n<=nm) ?? .005
+    const label = `${length} NM`
+    if (scaleText.textContent!==label) scaleText.textContent = label
+    bar.style.width = `${100*length/nm}px`
+    compass.style.transform = `rotate(${-camera.heading}rad)`
+  })
   let imagery, aerial = false
   function syncImagery() {
     const show = aerial && scene.mode===C.SceneMode.SCENE2D
     if (imagery) imagery.show = show
-    for (const polygon of polygons) polygon.show = !show
+    chartFill.show = entities.show && !show
+    for (const mark of chartMarks) mark.show = !show
     $('#aerial').setAttribute('aria-pressed',show)
     $('#aerial').hidden = scene.mode!==C.SceneMode.SCENE2D
     $('#brief').disabled = show
@@ -174,15 +241,6 @@ export async function createBay(notify,onSelect,setViews) {
       $('#ion').disabled = false
       refreshCloud()
     }
-  }
-  for(let x=-119.5;x<-117;x+=.05) entities.add({polyline:line([x,32.5,x,34.7],'#9bb8c127')})
-  for(let y=32.5;y<34.7;y+=.05) entities.add({polyline:line([-119.5,y,-117,y],'#9bb8c127')})
-  for (const [lon,lat,text] of [[-118.29,33.741,'SAN PEDRO'],[-118.18,33.785,'LONG BEACH'],[-118.09,33.74,'SEAL BEACH'],[-118.36,33.8,'TORRANCE'],[-118.13,33.62,'S A N   P E D R O   B A Y']]) {
-    entities.add({position:pos(lon,lat,30),label:{
-      text,font:'15px monospace',fillColor:color('#cddfe0'),outlineColor:color('#173440'),
-      outlineWidth:3,style:C.LabelStyle.FILL_AND_OUTLINE,disableDepthTestDistance:Infinity,
-      scaleByDistance:new C.NearFarScalar(10000,1.2,100000,.72),
-    }})
   }
   const data = new C.CustomDataSource('Bay reports')
   await viewer.dataSources.add(data)
@@ -382,7 +440,7 @@ export async function createBay(notify,onSelect,setViews) {
           scaleByDistance:new C.NearFarScalar(1800,1.2,10500,.62),
           color:color(active?'#ffac68':'#b9f4f1'),rotation:-C.Math.toRadians(v.heading),
           alignedAxis:C.Cartesian3.UNIT_Z,disableDepthTestDistance:Infinity},
-        label:active?{text:v.name,font:'bold 13px sans-serif',showBackground:true,
+        label:active?{text:v.name,font:'bold 13px monospace',showBackground:true,backgroundColor:color('#193838'),
           pixelOffset:new C.Cartesian2(0,-29),disableDepthTestDistance:Infinity}:undefined,
       })
     })
@@ -395,12 +453,13 @@ export async function createBay(notify,onSelect,setViews) {
   const lab = await createLab({C,viewer,read,notify,byHour,fixes,fleet,icon,setViews,restore:()=>{
     setViews(!tilted)
     data.show = entities.show = true
+    syncImagery()
     if (tilted) scene.morphTo3D(0)
     else scene.morphTo2D(0)
     reset()
     update(...current)
   },hide:()=>{
-    data.show = entities.show = false
+    chartFill.show = data.show = entities.show = false
     if (cloud) cloud.show = false
   }})
   const scanPanel = $('#scanPanel')
@@ -435,7 +494,7 @@ export async function createBay(notify,onSelect,setViews) {
     const id = ++generation
     scanPanel.hidden = false
     setViews(false)
-    entities.show = data.show = false
+    chartFill.show = entities.show = data.show = false
     scene.morphTo3D(0)
     controls.minimumZoomDistance = 2
     scanView.selectedIndex = 0

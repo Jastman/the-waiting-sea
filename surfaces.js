@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import { equirectUV, reflectVector, texture as sample, vec3 } from 'three/tsl'
 
 const palettes = new Set(['c64e2e','96301d','ec7032','2a5966','163348','567789','b8b7a2','793e2f','236660','cdac72'])
 const stackRows = [91,119,147,191,219]
@@ -24,13 +25,18 @@ export function stencil(parent,text,width,height,x,y,z,side,ink='#e9e6d6') {
 
 export async function loadSurfaces() {
   const loader = new T.TextureLoader()
-  const [apron,paint,corrugated] = await Promise.all(['apron','paint','corrugated'].map(async name=>{
+  const [apron,paint,corrugated,twill,pores,probe] = await Promise.all([
+    'apron','paint','corrugated','twill','pores','quay-probe',
+  ].map(async name=>{
     const map = await loader.loadAsync(`./${name}.webp`)
     map.wrapS = map.wrapT = T.RepeatWrapping
     map.anisotropy = 4
     map.flipY = false
     return map
   }))
+  probe.colorSpace = T.SRGBColorSpace
+  probe.flipY = true
+  probe.wrapT = T.ClampToEdgeWrapping
   function texture(mesh,map,scale) {
     mesh.material.map = map
     mesh.material.bumpMap = map
@@ -57,7 +63,7 @@ export async function loadSurfaces() {
         uv.setXY(i,(end ? .75 : .25)+T.MathUtils.clamp(u,-.495,.495)*.5,
           .5+T.MathUtils.clamp(roof?dz/2.44:dy/2.7,-.495,.495))
       } else {
-        const size = mesh.name==='Shore'?90:map===apron?16:4
+        const size = map===pores ? .14 : map===twill ? .24 : mesh.name==='Shore'?90:map===apron?16:4
         uv.setXY(i,(end?z:x)/size,(roof?-z:y)/size)
       }
     }
@@ -71,9 +77,26 @@ export async function loadSurfaces() {
         else texture(o,paint,.12)
       })
     },
-    terminal(mesh) {
+    terminal(mesh,yaw) {
       const name = mesh.name
-      if (name==='Pavement' || name==='Shore' || name==='SatelliteApron') texture(mesh,apron,.45)
+      if (name==='CabGlass' || name==='Windscreen') {
+        mesh.material = new T.MeshStandardMaterial({
+          color:0x779ea2,transparent:true,opacity:.16,roughness:.2,depthWrite:false,
+        })
+      } else if (name==='Visor') {
+        // One local panorama, reprojected as the head and camera turn.
+        const lens = new T.MeshStandardNodeMaterial({roughness:.16})
+        const local = reflectVector.transformDirection(new T.Matrix4().makeRotationY(-yaw))
+        lens.colorNode = sample(probe,equirectUV(local)).rgb.mul(vec3(.3,.52,.63)).add(.016)
+        mesh.material = lens
+      } else if (['Head','Neck','Ears','Hand'].includes(name)) {
+        texture(mesh,pores,.0004)
+        mesh.material.roughness = .58
+      } else if (/^(Worker|Glove|Trouser)$|Jacket$|Sleeve$|Cuff$|Thigh$|Shin$|Cap$/.test(name)) {
+        texture(mesh,twill,.001)
+      } else if (/^(Hardhat|HelmetTrim|Headset|Boot|Beard|Hair\d|Rank\d)$/.test(name)) {
+        mesh.material.roughness = .55
+      } else if (name==='Pavement' || name==='Shore' || name==='SatelliteApron') texture(mesh,apron,.45)
       else if (name.endsWith('Stacks') || name.startsWith('Lift')) texture(mesh,corrugated,.36)
       else if (name!=='District') texture(mesh,paint,.14)
     },

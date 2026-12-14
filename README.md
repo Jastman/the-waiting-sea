@@ -1,9 +1,13 @@
-# The Waiting Sea
+# Port of Long Beach
 
 Explore San Pedro Bay through historical ship traffic, a CesiumJS voyage
 replay and a working container terminal rendered with Three.js and WebGPU.
 
 **Watch the [40-second trailer with sound](https://jastman.github.io/the-waiting-sea/report.html#trailer)** · 720p, 30 fps
+
+The working-port cut follows the bridge wing, foredeck, spreader, crane
+trolley and truck transfer. Its 1,200 frames are rendered directly from
+the simulation, not interpolated between stills.
 
 [Download the MP4](https://raw.githubusercontent.com/Jastman/the-waiting-sea/main/public/The-Waiting-Sea.mp4) · [Cesium ion setup](ION-SETUP.txt)
 
@@ -21,10 +25,12 @@ instead of `dist`. `report.html` is the accompanying public field report.
 For the prebuilt site, select **Settings → Pages → Deploy from a branch**
 and save `gh-pages` with `/(root)`. The trailer player is at `report.html#trailer`.
 
-For automatic builds instead, select GitHub Actions, then run **Publish Soundings**
-under Actions. The workflow builds and deploys `dist` with relative URLs for
-project Pages. The site is served at the URL in the Pages deployment; the
-field report is at `report.html` under that URL. No token is needed to build.
+For ion-enabled deployment, select GitHub Actions and run **Publish Soundings**
+from a branch allowed by the `github-pages` environment. `main` builds from
+source. To deploy the prebuilt `gh-pages` branch, include the same workflow
+and copy `configure-pages.js` to `.github/configure-pages.js` on that branch.
+The workflow requires the restricted browser token, configures the artifact
+and checks the published World Terrain endpoint. Local builds need no token.
 
 For development use Node 22.12+ and `npm ci && npm run dev`. To check the
 production build run `npm run build`, `npx playwright install chromium`, then
@@ -42,6 +48,12 @@ Choose **Explore**, then **2D** for a top-down Cesium chart of the seven
 ships. Select a heading-oriented ship icon or choose its name. **3D**
 returns to the Blender model for the selected ship. Within Voyage lab the
 same switch changes the replay camera without changing the timestamp.
+
+**Hide panels** clears the view without stopping playback. The offline
+chart uses flat ink for NOAA land, structures and bridge footprints. The
+nautical-mile scale measures a geodesic across the center of the view.
+The register's deck plan is schematic: length and beam scale to the
+reported dimensions, not to surveyed container positions.
 
 Harbor and Explore share an interactive 3D scene. A Blender still covers
 initial loading. Harbor frames one vessel alongside the October counts;
@@ -99,8 +111,44 @@ The three cranes have separate lock, hoist, traverse, handoff and return
 times. The phase readout follows the center crane; trucks clear the same
 lane front to back. The simulated schedule is compressed, not a throughput estimate.
 
-The crew camera starts alongside a worker. The walking rig solves two-link
-legs from the moving ankle targets, keeping the boots planted during stance.
+In the short call, **Ship · Bridge wing** and **Crane 02 · Operator cab**
+travel with the ship and trolley. **Yard tractor · Driver** and **Quayside
+crew** also work in the full simulation. Use WASD to release the camera.
+The walking rig solves two-link legs from moving ankle targets, keeping
+the boots planted during stance. `crew.py` builds an original procedural
+face with jaw and facial proportion shape keys, protective glasses and a
+radio headset. `crew.js` reuses articulated rigs at nearby workstations,
+including the gantries, bridge consoles and tanker decks. These are modeled
+people, not human scans or recorded crew movements.
+
+### Inspect the workforce
+
+In Explore 3D, use **View ship’s crew**, **Crew & port workforce**, or
+tap a visible worker. Select a ship or quay, then search its roster by name,
+trade, department or workstation. Follow the reporting links up to the
+master or terminal director and back down to each watch. **Follow at station**
+tracks a person on the exterior model. For other active jobs, **Visit modeled
+cutaway** shows a representative Blender workroom, not a surveyed interior.
+Close the register or press Escape to return. The clock continues while
+browsing; use the port playback controls to pause or accelerate it.
+
+`workforce.js` runs local, rule-based agents independent of camera range.
+The full bay has nine terminal teams and 71 ship companies. The seven AIS
+views and short call have separate fictional crews. Four-hour watches and
+eight-hour shore shifts rotate through three teams. Workers take orders,
+run their own rounds and submit reports to supervisors. At Pier T a released
+box must reach the interchange and pass tally before a free gantry takes it.
+At the other quays, the assigned operator's experience affects move duration.
+The vessel routes and Pier T crane choreography remain scheduled. Playback
+runs in the browser, not on a persistent dispatch server. No names, histories,
+rosters or job events are records of real employees.
+
+Each identity has a repeatable face, build and work outfit. The master wears
+four stripes; bridge officers, deck and engineering ratings, catering staff
+and terminal workers use separate uniform sets. The synthetic roster uses
+approximately 1.5% women at sea and 14% ashore as scenario weights, not
+measured demographics for these vessels, employers or the port.
+
 Truck axles turn with vehicle travel. The 600 × 290 m active apron lies
 on the Port of Long Beach's Pier T, along the West Basin face between
 (-118.244333, 33.751010) and (-118.232878, 33.754372). `pier.py` aligns
@@ -117,7 +165,9 @@ simulation clock, independent of the weather and solar controls.
 Run `TERMINAL=1 python model.py` with Shapely 2.1+ and the Blender dependencies listed
 below to regenerate `terminal.blend` and `public/terminal.glb`. Run
 `python graphics/surfaces.py` with NumPy and Pillow from the project
-root to regenerate the apron, paint and corrugated panel maps. The
+root to regenerate the apron, paint, corrugated panel, twill and skin maps.
+`public/quay-probe.webp` is a fixed panorama captured on the modeled apron
+for view-dependent lens reflections. The
 movable boxes use positions derived from the carrier's seeded stack layout.
 
 ### Real-time ocean

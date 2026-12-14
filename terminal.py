@@ -73,16 +73,17 @@ def build(box, beam, finish, colors, bays):
     finish('YardGantry')
 
     # Landside A-frame, waterside cantilever and bracing.
+    for y in (5,31):
+        box(0,y,10,22,1.8,2,orange)
     for s in (-1,1):
-        x = s*8
+        x = s*10
         for y in (5,31):
             box(x,y,4.5,6,2,2.6,steel)
-            beam((x,y,5),(x*.65,15,64),1.25,orange)
-            box(0,y,10,18,1.8,2,orange)
+            beam((x,y,5),(x*.85,15,64),1.25,orange)
         beam((x,5,17),(x,31,17),.72,orange)
         beam((x,6,18),(x,24,45),.5,orange)
         beam((x,30,18),(x,10,45),.5,orange)
-        beam((x*.65,15,64),(x*.38,6,95),1,orange)
+        beam((x*.85,15,64),(x*.38,6,95),1,orange)
         box(s*3,1,64,1.4,116,3,cream)
         for y in (-56,-34,-12,35,56):
             beam((s*3,6,95),(s*3,y,65),.23,steel)

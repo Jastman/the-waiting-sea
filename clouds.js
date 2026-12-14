@@ -14,6 +14,7 @@ export async function cloudLayer(sky) {
   volume.needsUpdate = true
   const offset = uniform(new T.Vector3())
   const cover = uniform(.54)
+  const base = uniform(650), thickness = uniform(850)
   const tint = uniform(new T.Color())
   const fill = uniform(new T.Color())
   const haze = uniform(new T.Color())
@@ -25,10 +26,10 @@ export async function cloudLayer(sky) {
     const skyRGB = baseSky.rgb.toVar()
     const trans = float(1).toVar()
     const light = vec3(0).toVar()
-    // Intersect the local 650–1500 m marine layer from either side.
+    // Intersect the weather-dependent layer from either side.
     const dy = ray.y.abs().max(.0001).mul(ray.y.greaterThanEqual(0).select(1,-1))
-    const a = float(650).sub(cameraPosition.y).div(dy)
-    const b = float(1500).sub(cameraPosition.y).div(dy)
+    const a = base.sub(cameraPosition.y).div(dy)
+    const b = base.add(thickness).sub(cameraPosition.y).div(dy)
     const enter = a.min(b).max(0).toVar()
     const exit = a.max(b).min(12000).toVar()
     const step = exit.sub(enter).div(24).toVar()
@@ -38,7 +39,7 @@ export async function cloudLayer(sky) {
       Loop(24,({i})=>{
         const t = enter.add(float(i).add(.5).mul(step)).toVar()
         const p = cameraPosition.add(ray.mul(t)).toVar()
-        const h = p.y.sub(650).div(850)
+        const h = p.y.sub(base).div(thickness)
         const profile = smoothstep(0,.18,h).mul(float(1).sub(smoothstep(.56,1,h)))
         const uvw = p.sub(offset).mul(vec3(.000108,.00024,.000108)).toVar()
         const shape = noise(uvw).mul(.84).add(noise(uvw.mul(3.9)).mul(.16))
@@ -53,10 +54,10 @@ export async function cloudLayer(sky) {
         If(trans.lessThan(.015),()=>Break())
       })
     })
-    const horizon = smoothstep(0,.105,ray.y.max(0))
+    const horizon = smoothstep(0,base.mul(.00014),ray.y.max(0))
     return vec4(haze.mul(float(1).sub(horizon)).add(skyRGB.mul(trans).add(light).mul(horizon)),1)
   })()
-  return {offset,cover,tint,fill,haze}
+  return {offset,cover,tint,fill,haze,base,thickness}
 }
 
 export function rainField(scene) {

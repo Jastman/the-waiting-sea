@@ -53,6 +53,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     return ship
   })
   template.removeFromParent()
+  port.children.find(o=>o.name.startsWith('Distant_freighters'))?.removeFromParent()
   const terminal = createTerminal(kit,template)
   scene.add(terminal.root)
   $('#fleetPanel').hidden = false
@@ -105,8 +106,10 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     wind.set(-Math.sin(angle)*speed,0,Math.cos(angle)*speed)
     rainfall = rain
     clouds.cover.value = overcast
+    clouds.base.value = T.MathUtils.lerp(970,240,Math.max(wet,overcast**2))
+    clouds.thickness.value = 540+620*overcast+420*wet
     clouds.tint.value.copy(sun.color).multiplyScalar((1.65-.65*wet)*daylight)
-    clouds.fill.value.setRGB(.11,.135,.18).multiplyScalar(.04+.96*daylight)
+    clouds.fill.value.setRGB(.11,.135,.18).multiplyScalar((.04+.96*daylight)*(1-.65*wet))
     skyExposure.value.multiplyScalar((.045+.955*daylight)*(1-.6*overcast))
     sky.turbidity.value = 2+overcast*6
     sun.intensity = (2.2+high*2)*daylight*(1-.91*overcast**2)
@@ -127,7 +130,14 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   controls.maxDistance = 1600
   controls.maxPolarAngle = Math.PI*.61
   const keys = new Set()
-  let active = 0
+  let active = 0, harbor = false
+  function showFleet() {
+    carriers.forEach((ship,i)=>{
+      ship.visible = !terminal.root.visible && (i===active || (!harbor && $('#neighbors').checked))
+    })
+    sun.shadow.needsUpdate = true
+  }
+  $('#neighbors').onchange = showFleet
   function focusTerminal() {
     keys.clear()
     terminal.focus(camera,controls)
@@ -139,7 +149,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   }
   function switchTerminal(enabled) {
     terminal.root.visible = enabled
-    for (const ship of carriers) ship.visible = !enabled
+    showFleet()
     $('#fleetPanel').hidden = enabled
     $('#terminalPanel').hidden = !enabled
     $('#sunView').hidden = enabled
@@ -152,11 +162,12 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   $('#enterTerminal').onclick = ()=>switchTerminal(true)
   $('#leaveTerminal').onclick = ()=>switchTerminal(false)
   $('#terminalView').onchange = focusTerminal
+  const framingDistance = ()=>fleet[active].length*Math.max(harbor?1.56:1.32,(innerWidth>760?2.12:1.7)/camera.aspect)
   const reset = ()=>{
     if (terminal.root.visible) return focusTerminal()
     keys.clear()
     const ship = carriers[active]
-    const distance = fleet[active].length*Math.max(1.32,(innerWidth>760?2.12:1.7)/camera.aspect)
+    const distance = framingDistance()
     controls.target.copy(ship.position)
     controls.target.y = 21*ship.scale.y
     camera.position.set(.38,.14,.92).applyQuaternion(ship.quaternion)
@@ -171,6 +182,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   }
   function jump(i) {
     active = (i+fleet.length)%fleet.length
+    showFleet()
     onSelect(active)
     picker.selectedIndex = active
     const ship = fleet[active]
@@ -191,7 +203,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     const time = new Date(ship.time*1000).toISOString().slice(11,19)
     $('#shipFix').textContent = `${time} UTC · ${speed} kn · ${heading}°\n${lat}° N · ${-lon}° W`
     reset()
-    canvas.focus()
+    if (!harbor) canvas.focus()
   }
   picker.onchange = ()=>jump(picker.selectedIndex)
   $('#nextShip').onclick = ()=>jump(active+1)
@@ -204,8 +216,9 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     if (terminal.root.visible) return
     if (press.distanceTo(new T.Vector2(e.clientX,e.clientY))>5) return
     raycaster.setFromCamera(new T.Vector2(e.clientX/canvas.clientWidth*2-1,1-e.clientY/canvas.clientHeight*2),camera)
-    const hit = raycaster.intersectObjects(carriers)[0]
+    const hit = raycaster.intersectObjects(carriers.filter(ship=>ship.visible))[0]
     if (hit) {
+      if (harbor) return $('#inspect').click()
       jump(hit.object.userData.index)
       $('#fleetPanel details').open = true
     }
@@ -226,7 +239,7 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     canvas.focus()
   }
   window.addEventListener('keydown',e=>{
-    if (document.body.dataset.mode!=='flight' || document.querySelector('dialog[open]')) return
+    if (document.body.dataset.mode==='map' || document.querySelector('dialog[open],input:focus,select:focus')) return
     if (!e.ctrlKey && !e.metaKey && ['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft'].includes(e.code)) {
       e.preventDefault()
       keys.add(e.code)
@@ -263,9 +276,15 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   let resolution = 1
   function resize() {
     if (!canvas.clientHeight) return
+    const previousDistance = framingDistance()
     camera.aspect = canvas.clientWidth/canvas.clientHeight
     // Keep the bow visible beside the open ship card on smaller desktops.
-    if (innerWidth>760 && !terminal.root.visible && $('#fleetPanel details').open) {
+    if (harbor) {
+      const distance = framingDistance()
+      controls.maxDistance = Math.max(1600,distance*1.25)
+      camera.position.sub(controls.target).multiplyScalar(distance/previousDistance).add(controls.target)
+      camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,innerWidth>760?-.14*canvas.clientWidth:0,-.06*canvas.clientHeight,canvas.clientWidth,canvas.clientHeight)
+    } else if (innerWidth>760 && !terminal.root.visible && $('#fleetPanel details').open) {
       camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,125,0,canvas.clientWidth,canvas.clientHeight)
     } else camera.clearViewOffset()
     camera.updateProjectionMatrix()
@@ -274,6 +293,8 @@ export async function createFlight(canvas,onSelect,locate,notify) {
   }
   new ResizeObserver(resize).observe(canvas)
   $('#fleetPanel details').ontoggle = resize
+  const anchor = new T.Vector3()
+  const inspect = $('#inspect')
   let previous = 0, slowFrames = 0
   function frame(now) {
     if (document.querySelector('dialog[open]')) {
@@ -299,15 +320,22 @@ export async function createFlight(canvas,onSelect,locate,notify) {
     ocean.update(camera.position,weatherDt)
     shutter.value = dt && blur.checked ? Math.min(.42,.006/dt) : 0
     post.render()
+    if (harbor) {
+      anchor.set(15,31,0).applyMatrix4(carriers[active].matrixWorld).project(camera)
+      inspect.hidden = Math.abs(anchor.z)>1 || Math.abs(anchor.x)>.95 || Math.abs(anchor.y)>.7
+      inspect.style.left = `clamp(70px,${50*(1+anchor.x)}%,100% - 70px)`
+      inspect.style.bottom = `${50*(1+anchor.y)}%`
+    }
+    canvas.classList.add('ready')
   }
   return {
     setWeather,
-    start(index,terminalMode) {
+    start(index,terminalMode,landing) {
+      harbor = landing
       $('#flightStatus').textContent = 'Drag to orbit · Right-drag to pan · Pinch or scroll to zoom · WASD to move · Q / E down / up'
       active = index
       resize()
       switchTerminal(terminalMode)
-      canvas.focus()
       previous = 0
       renderer.setAnimationLoop(frame)
     },

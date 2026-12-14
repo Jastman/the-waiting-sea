@@ -9,7 +9,9 @@
 body { margin:0; background:#101c24; color:var(--paper); font:500 15px 'Manrope Variable',sans-serif; overflow:hidden }
 #harbor,#map,#shade,main { position:fixed; inset:0 }
 #harbor { background:url('/harbor.webp') 50% 50%/cover }
-#water { width:100%;height:100% }
+.intro small {display:block;margin-top:16px;font-size:10px;color:var(--amber)}
+#fleetPanel>label {display:block;font-size:12px;margin:9px 0;cursor:pointer}
+[data-mode=map] #terrainCredits {display:none}
 #shade { pointer-events:none; background:linear-gradient(90deg,rgba(6,18,28,.73),rgba(7,19,28,.42) 25%,transparent 53%),linear-gradient(#0b162966,transparent 26%,transparent 53%,#07161ecf 97%) }
 main {pointer-events:none}
 main button,main input,aside{pointer-events:auto}
@@ -157,8 +159,10 @@ a {color:var(--amber)}
 }
 @media(max-height:650px){.intro p,.credits{display:none}.intro{top:20%}#stats{bottom:25%}#stats strong{font-size:30px}}
 #port,#pilot,[data-mode=flight] :is(.intro,#inspect,#stats,footer,#harbor){display:none}
-[data-mode=flight] #port {display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;cursor:grab}
-[data-mode=flight] #port:active{cursor:grabbing}
+body:not([data-mode=map]) #port {display:block;position:fixed;inset:0;width:100%;height:100%;outline:none;cursor:grab}
+#port:active{cursor:grabbing}
+[data-mode=harbor] #port:not(.ready) {opacity:0}
+@media(max-width:760px),(max-height:700px){.intro small{display:none}}
 [data-mode=flight] #shade{background:linear-gradient(#07161ebd,transparent 22%,transparent 70%,#07161ed9)}
 [data-mode=flight] #pilot {display:grid;gap:14px;position:absolute;bottom:4vh;left:var(--pad);right:var(--pad);justify-items:center;text-align:center;font-size:13px;text-shadow:0 1px 6px #000}
 #pilot small {display:block;font-size:10px}
@@ -176,6 +180,8 @@ a {color:var(--amber)}
 #terminalPanel small {color:var(--amber);font:10px var(--mono);text-transform:uppercase;letter-spacing:1px}
 #leaveTerminal {justify-self:start}
 #taskPhase {font-size:15px;font-weight:650}
+.hoists {display:flex;justify-content:space-between;font:10px var(--mono);color:var(--amber)}
+.hoists output {display:block;color:var(--paper);margin-top:4px}
 #terminalPanel select {background:#203540;border:0;padding:6px;color:var(--paper);font:inherit;min-width:0}
 .shiftControls {display:flex;gap:7px;align-items:center;justify-content:space-between;font-size:11px}
 #shiftPlay {min-width:35px}

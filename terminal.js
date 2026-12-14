@@ -13,23 +13,30 @@ export function portCall(t) {
   const outbound = smooth(t,108,cycle)
   const x = -295*(1-inbound)+365*outbound
   const z = berth+85*(1-smooth(t,8,40))+95*smooth(t,108,143)
-  const phase = t<30?'Inbound approach':t<40?'Alongside':t<52?'Locking spreaders':
+  const phase = t<30?'Inbound approach':t<40?'Alongside':t<52?'Locking spreader':
     t<62?'Hoisting cargo':t<72?'Crossing the quay':t<92?'Lowering to chassis':
     t<98?'Releasing cargo':t<108?'Trucks outbound':'Vessel departure'
   return {x,z,phase}
 }
 
-export function transfer(t,bay) {
+// Times run aft to forward. The lead tractor clears the shared lane first.
+const moves = [
+  {start:51,lock:62,lift:70,land:81,release:102,depart:109},
+  {start:40,lock:52,lift:62,land:72,release:92,depart:98},
+  {start:36,lock:47,lift:55,land:64,release:83,depart:90},
+]
+export function transfer(t,bay,index=1) {
   const {x,y,z} = bay
   const ship = portCall(t)
-  const truck = x-315*(1-smooth(t,2,39))+330*smooth(t,98,137)
-  const across = smooth(t,62,72)
-  const hookZ = mix(berth+z,lane,across)
-  const height = mix(mix(53,y,smooth(t,40,52)),48,smooth(t,52,62))
-  const bottom = mix(mix(height,trailer,smooth(t,72,92)),53,smooth(t,94,107))
+  const {start,lock,lift,land,release,depart} = moves[index]
+  const truck = x-365*(1-smooth(t,3,51-5*index))+365*smooth(t,depart,depart+39)
+  const across = smooth(t,lift,land)
+  const hookZ = mix(lane,berth+z,smooth(t,start-10,start)*(1-across))
+  const height = mix(mix(53,y,smooth(t,start,lock-1)),48,smooth(t,lock,lift))
+  const bottom = mix(mix(height,trailer,smooth(t,land,release-1)),53,smooth(t,release+1,release+14))
   return {
-    truck,hookZ,bottom,
-    cargo:t<52?[x+ship.x,y,z+ship.z]:t<92?[x,bottom,hookZ]:[truck,trailer,lane],
+    truck,hookZ,bottom,delivered:t>=release,
+    cargo:t<lock?[x+ship.x,y,z+ship.z]:t<release?[x,bottom,hookZ]:[truck,trailer,lane],
   }
 }
 
@@ -53,7 +60,7 @@ export function createTerminal(kit,template) {
     const cargo = part(`Lift${i}`)
     const bay = cargo.position.clone()
     part('QuayCrane').position.x = bay.x
-    return {bay,cargo,trolley:part('Trolley'),cables:part('Cables'),
+    return {bay,cargo,display:$(`#hoist${i}`),trolley:part('Trolley'),cables:part('Cables'),
       spreader:part('Spreader'),truck:part('Tractor')}
   })
   const drivers = Array.from({length:10},(_,i)=>{
@@ -93,17 +100,22 @@ export function createTerminal(kit,template) {
     ship.position.set(x,0,z)
     if ($('#taskPhase').textContent!==phase) $('#taskPhase').textContent = phase
     slider.value = time
-    for (const {bay,cargo,trolley,cables,spreader,truck} of stations) {
-      const state = transfer(time,bay)
+    for (const [i,{bay,cargo,trolley,cables,spreader,truck,display}] of stations.entries()) {
+      const state = transfer(time,bay,i)
+      const move = moves[i]
+      const status = time<move.start-10?'Ready':time<move.start?'Positioning':
+        time<move.lock?'Locking':time<move.lift?'Lifting':time<move.land?'Traversing':
+        time<move.release?'Lowering':time<move.depart?'Releasing':'Clear'
+      if (display.textContent!==status) display.textContent = status
       const hook = state.bottom+2.66
       trolley.position.set(bay.x,61,state.hookZ)
       spreader.position.set(bay.x,hook,state.hookZ)
       cables.position.copy(spreader.position)
       cables.scale.y = 61-hook
       truck.position.set(state.truck,3.02,lane)
-      truck.visible = Math.abs(state.truck)<255
+      truck.visible = Math.abs(state.truck)<287
       cargo.position.set(...state.cargo)
-      cargo.visible = time<92 || truck.visible
+      cargo.visible = !state.delivered || truck.visible
     }
     drivers.forEach((truck,i)=>{
       const sign = i%2?1:-1
@@ -111,8 +123,8 @@ export function createTerminal(kit,template) {
       truck.rotation.y = sign===1?0:Math.PI
     })
     gantries.forEach(({frame,load,hook,lines},i)=>{
-      const angle = time*Math.PI/38+i*1.7
-      frame.position.x = 155*Math.sin(angle)
+      const angle = time*Math.PI/76+i*1.7
+      frame.position.x = 98*Math.sin(angle)
       load.position.set(0,15.2+1.45*Math.cos(angle)**2,5*Math.cos(angle))
       hook.position.copy(load.position)
       hook.position.y += 2.66

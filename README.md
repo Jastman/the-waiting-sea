@@ -43,7 +43,9 @@ ships. Select a heading-oriented ship icon or choose its name. **3D**
 returns to the Blender model for the selected ship. Within Voyage lab the
 same switch changes the replay camera without changing the timestamp.
 
-The landing page is a Blender render. Explore 3D loads the scene geometry.
+Harbor and Explore share an interactive 3D scene. A Blender still covers
+initial loading. Harbor frames one vessel alongside the October counts;
+the model does not represent the position of a ship in the 2021 queue.
 Drag to orbit, use the wheel to zoom or right-drag to pan. WASD translates,
 Q/E descends/ascends and Shift accelerates. On touch, use a two-finger pan
 or pinch. Face sun aligns the view with the solar azimuth. The slider changes
@@ -53,7 +55,8 @@ Weather drives light intensity and cloud shapes. The velocity-buffer
 blur starts disabled when the device requests reduced motion.
 
 Choose one of seven cargo ships by name or use the previous and next buttons.
-Click a ship in the 3D view to focus it. The ship card lists reported
+Turn on **Show nearby AIS ships** to see the other six vessels at their
+reported locations and click one to focus it. The ship card lists reported
 dimensions, first speed and heading, coordinates, and a summary of the day.
 Locate in 2D zooms to the ship's first fix.
 The fleet uses the first five minutes of January 1, 2024 UTC; the weather
@@ -70,6 +73,9 @@ the action. Play at 1×, 2× or 4×; reduced-motion users start paused.
 The camera menu jumps between six locations without changing the clock.
 Use the same orbit, pan, zoom and flight controls to explore freely.
 **AIS fleet** returns to the previously selected recorded vessel.
+The three cranes have separate lock, hoist, traverse, handoff and return
+times. The phase readout follows the center crane; trucks clear the same
+lane front to back. The simulated schedule is compressed, not a throughput estimate.
 
 This is a compressed simulation of a container terminal, not a live feed,
 surveyed port layout or replay of a named ship. The Blender carrier is
@@ -117,8 +123,8 @@ light extinction and surface response guidance from
 [Threejs Awesome Graphics Agent Skills](https://github.com/scottstts/Threejs-Awesome-Graphics-Agent-Skills/tree/9384ecd3073733427b21748eb07d10b288142392/skills/threejs-volumetric-clouds).
 `graphics/march-plan.mjs` is the original MIT-licensed planner (see
 `graphics/LICENSE`). `node --test weather.test.js` checks the 24-step,
-12 km plan. The shader uses a local 650–1,500 m slab instead of a planetary
-shell. Rebuild its periodic density texture using `python graphics/volume.py`
+12 km plan. Cloud base, thickness, extinction and shading respond to cover
+and precipitation in both 3D views. Rebuild the density texture using `python graphics/volume.py`
 with NumPy. The weather feed does not locate or reconstruct individual clouds.
 
 The speaker toggles a local 79-second Venice Beach wave recording, not a
@@ -247,7 +253,7 @@ The satellite layer turns off in 3D and cannot be exported in briefings.
 Open `harbor.blend` in Blender 4.3. The ship, cranes, distant vessels,
 mountains, ocean and procedural sky are editable in Blender.
 The world texture is packed. The web app uses a
-Cycles render with animated reflections and a separate orbitable GLB export
+Cycles loading image and a separate orbitable GLB export
 of the same vessel. Three.js selects WebGPU when available, otherwise WebGL2.
 CesiumJS renders the geographic view separately.
 
@@ -275,6 +281,10 @@ time occur on October 22 UTC. The track summary is not a queue estimate.
 
 `public/shore.json` is a regional extract of GSHHG (Wessel and Smith,
 https://www.soest.hawaii.edu/pwessel/gshhg/), distributed under LGPL.
-To reproduce the extract run `pip install basemap==1.4.1 basemap-data-hires==2.0.0`
-in a Python 3.11 environment and `python coast.py`. The rendered coastline
-does not represent berth boundaries. Not for navigation.
+Within Los Angeles and Long Beach harbors, `coast.py` replaces that coarse
+outline with NOAA ENC 1:12,000 land polygons (LNDARE, cells US5LGBCC,
+CD, CE, DC, DD and DE, [pinned chart mirror](https://github.com/liuzhenyu-0803/navscene/tree/71d595806e59ad0be61086a9227e48913c8dc5ba/data/US)).
+These generalized chart outlines postdate the AIS fixes. Icons mark AIS
+reference points, not surveyed hull footprints. Not for navigation.
+Rebuild with `pip install basemap==1.4.1 basemap-data-hires==2.0.0 fiona shapely`
+in a Python 3.11 environment and `python coast.py`.

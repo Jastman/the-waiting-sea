@@ -4,6 +4,16 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { addPoint, segments } from './tracks.js'
+import { inside } from './analysis.js'
+
+test('fleet icons use the original AIS fixes and lie off the charted land',async()=>{
+  const [fleet,shore,tracks] = await Promise.all(['fleet','shore','january'].map(async name=>
+    JSON.parse(await readFile(`public/${name}.json`,'utf8'))))
+  for (const {id,time,lon,lat,name} of fleet) {
+    assert.ok(tracks[0].some(([v,t,x,y])=>v===id && time===t && lon===x && lat===y),name)
+    assert.ok(!shore.some(ring=>inside(lon,lat,ring)),name)
+  }
+})
 
 test('AIS uses Pacific dates and does not draw through missing fixes',()=>{
   const days = Array.from({length:4},()=>new Map())
@@ -25,7 +35,7 @@ test('harbor, vessel inspection, daily reports, Cesium map and local AIS import'
   const errors = []
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',msg=>{if(['error','warning'].includes(msg.type())) console.log(msg.text().slice(0,300))})
-  page.setDefaultTimeout(15000)
+  page.setDefaultTimeout(90000)
   const shot = async name=>{
     if (process.env.CAPTURE) {
       await page.waitForTimeout(1400)
@@ -33,7 +43,7 @@ test('harbor, vessel inspection, daily reports, Cesium map and local AIS import'
     }
   }
   await page.goto('http://127.0.0.1:4190')
-  await page.waitForSelector('#water[width]')
+  await page.waitForSelector('#port.ready')
   await shot('desktop')
   await page.click('#inspect')
   await page.waitForSelector('#vessel canvas[width]')

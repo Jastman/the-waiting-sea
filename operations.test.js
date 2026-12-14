@@ -35,6 +35,9 @@ test('the terminal can be explored, paused and scrubbed separately from AIS',asy
       picker.dispatchEvent(new Event('change'))
     },[view,value])
     assert.equal(await page.textContent('#taskPhase'),phase)
+    if (view==='crane') {
+      assert.deepEqual(await page.locator('.hoists output').allTextContents(),['Lifting','Traversing','Lowering'])
+    }
     if (process.env.CAPTURE) {
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
       await page.screenshot({path:`preview.port-${view}.jpg`,timeout:60000})

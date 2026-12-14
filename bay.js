@@ -96,7 +96,7 @@ export async function createBay(notify,onSelect,setViews) {
     polygons.push(entities.add({
       polygon:{hierarchy:C.Cartesian3.fromDegreesArray(points),height:0,material:color('#375760')},
       polyline:line(points,'#87a4a7',1.4),
-    }).polygon)
+    }))
   }
   let imagery, aerial = false
   function syncImagery() {
@@ -378,7 +378,8 @@ export async function createBay(notify,onSelect,setViews) {
     fleet.forEach((v,i)=>{
       const active = i===index
       data.entities.add({id:'fleet-'+v.id,position:pos(v.lon,v.lat),
-        billboard:{image:icon,width:active?38:30,height:active?38:30,
+        billboard:{image:icon,width:active?29:23,height:active?29:23,
+          scaleByDistance:new C.NearFarScalar(1800,1.2,10500,.62),
           color:color(active?'#ffac68':'#b9f4f1'),rotation:-C.Math.toRadians(v.heading),
           alignedAxis:C.Cartesian3.UNIT_Z,disableDepthTestDistance:Infinity},
         label:active?{text:v.name,font:'bold 13px sans-serif',showBackground:true,
@@ -387,7 +388,7 @@ export async function createBay(notify,onSelect,setViews) {
     })
     const description = `${ship.name} · Cargo ship\n${ship.length} × ${ship.beam} m · Draft ${ship.draft} m\nFirst fix · ${new Date(ship.time*1000).toISOString().slice(11,19)} UTC`
     $('#mapnote').textContent = 'Jan 1, 2024 · Select a ship · Switch to 3D to explore'
-    detail.textContent = description
+    detail.textContent = `${description}\n${ship.lat.toFixed(5)}° N · ${(-ship.lon).toFixed(5)}° W`
     detail.hidden = false
     scene.requestRender()
   }

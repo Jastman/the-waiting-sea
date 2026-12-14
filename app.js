@@ -59,6 +59,7 @@ function configure(key) {
 }
 function select(index) {
   day = cursor[dataset] = index
+  if (dataset==='reports' && document.body.dataset.mode==='harbor' && flight) weather.start(reports[index][0])
   const hourly = dataset==='hours' || dataset==='fixes'
   const start = {reports:'2021-10-18',hours:'2021-10-18',visits:'2021-09-01',fixes:'2024-01-01'}[dataset]
   const iso = new Date(Date.parse(start)+index*(hourly?3600000:86400000)).toISOString()
@@ -119,15 +120,17 @@ $('#audio').onclick = async ()=>{
     createIcons({icons})
   } catch(error) { notify(error) }
 }
-let flight, selectedShip = 0, returnToTerminal = false
+let flight, loading, selectedShip = 0, returnToTerminal = false
 const weatherPanel = $('#weatherPanel')
 $('.tools').append(weatherPanel)
 const weather = weatherController((values,instant)=>flight?.setWeather(values,instant))
 function showWeather(open) {
   weatherPanel.hidden = !open
   $('#weatherToggle').setAttribute('aria-expanded',open)
-  if (open && document.body.dataset.mode!=='flight') weather.start(reports[cursor.reports][0])
-  if (!open && document.body.dataset.mode!=='flight') weather.stop()
+  if (document.body.dataset.mode==='map' || !flight) {
+    if (open) weather.start(reports[cursor.reports][0])
+    else weather.stop()
+  }
 }
 $('#weatherToggle').onclick = ()=>showWeather(weatherPanel.hidden)
 document.addEventListener('pointerdown',event=>{
@@ -155,28 +158,32 @@ function mode(map, flying=false) {
   $('#layers').hidden = !map || !bay
   setViews(map)
   $('#map').hidden = $('aside').hidden = $('#mapnote').hidden = !map
-  $('#caption').textContent = map?'GSHHG · WGS 84':'San Pedro Bay · California'
+  $('#caption').textContent = map?'NOAA ENC + GSHHG · WGS 84':'San Pedro Bay · California'
   $('#error').hidden = true
+}
+async function startScene(target) {
+  try {
+    loading ??= import('./flight.js').then(({createFlight})=>
+      createFlight($('#port'),index=>{ selectedShip = index },()=>openChart(true),notify))
+    flight = await loading
+    if (document.body.dataset.mode!==target) return
+    weather.start(reports[cursor.reports][0])
+    flight.start(selectedShip,target==='flight' && returnToTerminal,target==='harbor')
+  } catch(error) {
+    loading = null
+    if (document.body.dataset.mode!==target) return
+    mode(false)
+    configure('reports')
+    notify(error)
+  }
 }
 async function openModels() {
   if ($('#explore').disabled) return
   mode(false,true)
   play(false)
   $('#explore').disabled = true
-  try {
-    if (!flight) {
-      const { createFlight } = await import('./flight.js')
-      flight = await createFlight($('#port'),index=>{ selectedShip = index },()=>openChart(true),notify)
-    }
-    if (document.body.dataset.mode==='flight') {
-      weather.start(reports[cursor.reports][0])
-      flight.start(selectedShip,returnToTerminal)
-    }
-  } catch(error) {
-    mode(false)
-    configure('reports')
-    notify(error)
-  } finally { $('#explore').disabled = false }
+  await startScene('flight')
+  $('#explore').disabled = false
 }
 $('#explore').onclick = openModels
 $('#models').onclick = ()=>{
@@ -191,6 +198,7 @@ $('#scene').onclick = () => {
   mode(false)
   $('#layers').hidden = true
   configure('reports')
+  startScene('harbor')
 }
 async function openChart(closeup=false) {
   if ($('#chart').disabled) return
@@ -256,6 +264,4 @@ $('#toPort').onclick = async ()=>{
 configure('reports')
 configureIon(notify)
 createIcons({icons})
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  import('./sea.js').then(m=>m.animateWater($('#water'))).catch(error=>console.warn('Using still Blender render:',error))
-}
+startScene('harbor')

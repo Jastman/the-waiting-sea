@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101c24">
   <title>The Waiting Sea — San Pedro Bay</title>
+  <link rel="icon" href="./soundings.svg">
   <link rel="preload" as="image" href="./harbor.webp">
-  <script type="module" crossorigin src="./assets/index-FJBuqxkg.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-D5XHWAqm.css">
+  <script type="module" crossorigin src="./assets/index-xdIaZ1f3.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BSLMWjmQ.css">
 </head>
 <body data-mode="harbor">
   <div id="harbor"></div>
@@ -27,7 +28,7 @@
     <div class="tools">
       <button id="weatherToggle" aria-label="Weather settings" aria-controls="weatherPanel" aria-expanded="false" title="Weather settings"><i data-lucide="cloud-sun"></i></button>
       <button id="audio" aria-pressed="false" aria-label="Ocean sound" title="Venice Beach field recording"><i data-lucide="volume-x"></i></button>
-      <button id="about" aria-label="Data and sources"><i data-lucide="info"></i><span>Data & sources</span></button>
+      <button id="about" aria-label="Data and sources" aria-haspopup="dialog" aria-controls="sources" title="Data and sources"><i data-lucide="info"></i><span>Data & sources</span></button>
       <button id="expand" aria-label="Toggle fullscreen"><i data-lucide="maximize"></i></button>
     </div>
   </header>
@@ -36,12 +37,12 @@
     <div id="pilot">
       <section id="fleetPanel" aria-label="Ship directory" hidden>
         <button id="enterTerminal">Port operations <span>Explore →</span></button>
-        <label><input id="neighbors" type="checkbox"> Show nearby AIS ships</label>
         <div class="fleetRow">
           <button id="prevShip" aria-label="Previous ship">‹</button>
           <select id="shipPicker" aria-label="Jump to ship"></select>
           <button id="nextShip" aria-label="Next ship">›</button>
         </div>
+        <label><input id="neighbors" type="checkbox"> Show nearby AIS ships</label>
         <details open>
           <summary>Ship details · Jan 1, 2024</summary>
           <div aria-live="polite">
@@ -49,39 +50,62 @@
             <dl id="dimensions"></dl>
             <div id="shipFix"></div>
           </div>
-          <button id="locateShip">Locate in 2D ↗</button>
-          <button id="replayShip" hidden>Replay departure ↗</button>
+          <div class="panelLinks">
+            <button id="locateShip">Locate in 2D ↗</button>
+            <button id="replayShip" hidden>Replay departure ↗</button>
+          </div>
         </details>
       </section>
       <section id="terminalPanel" aria-label="Port operations" hidden>
         <button id="leaveTerminal">← AIS fleet</button>
-        <button id="toLab">Open voyage lab ↗</button>
-        <small>Terminal simulation</small>
-        <small>Crane 02 · Transfer phase</small>
-        <output id="taskPhase"></output>
-        <div class="hoists">
-          <span>01 <output id="hoist0"></output></span>
-          <span>02 <output id="hoist1"></output></span>
-          <span>03 <output id="hoist2"></output></span>
+        <button id="watchToggle" aria-controls="watch" aria-expanded="false">Run full bay simulation →</button>
+        <div id="watch" hidden>
+          <small>Simulation · Elapsed time</small>
+          <output id="watchStatus"></output>
+          <select id="watchShip" aria-label="Choose a vessel in the bay"></select>
+          <select id="watchView" aria-label="Shipboard camera">
+            <option value="free">Free flight</option>
+            <option value="follow">Follow ship</option>
+            <option value="bridge">From the bridge</option>
+            <option value="bow">On the bow</option>
+          </select>
+          <select id="watchBerth" aria-label="Fly to a NOAA berth"><option>Go to a berth…</option></select>
+          <small>Waiting positions · Sep 15, 2021</small>
         </div>
+        <small>Pier T · Long Beach · Simulation</small>
         <select id="terminalView" aria-label="Go to terminal area">
           <option value="overview">Terminal overview</option>
+          <option value="basin">Pier T · West Basin</option>
           <option value="arrival">Vessel approach</option>
           <option value="crane">Crane 02 · Ship side</option>
           <option value="truck">Truck transfer lane</option>
           <option value="crew">Quayside crew</option>
           <option value="yard">Container yard</option>
         </select>
-        <div class="shiftControls">
+        <div class="transfer">
+          <small>Crane 02 · Transfer phase</small>
+          <output id="taskPhase"></output>
+          <div class="hoists">
+            <span>01 <output id="hoist0"></output></span>
+            <span>02 <output id="hoist1"></output></span>
+            <span>03 <output id="hoist2"></output></span>
+          </div>
+        </div>
+        <div class="shiftControls" id="phaseJumps" role="group" aria-label="Jump to phase">
+          <button data-seek="0">Arrival</button><button data-seek="52">Lift</button>
+          <button data-seek="90">Handoff</button><button data-seek="113">Exit</button>
+        </div>
+        <div class="panelLinks">
+          <button id="scanPort">Port imagery · 3D Tiles ↗</button>
+          <button id="toLab">Open voyage lab ↗</button>
+        </div>
+        <div class="shiftControls playback" role="group" aria-label="Simulation playback">
           <button id="shiftPlay">Pause</button>
           <input id="shiftTime" type="range" min="0" max="151.9" step=".1" value="0" aria-label="Port call timeline">
           <select id="shiftSpeed" aria-label="Simulation speed">
             <option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option>
+            <option value="30" hidden>30×</option><option value="120" hidden>120×</option>
           </select>
-        </div>
-        <div class="shiftControls">
-          <button data-seek="0">Arrival</button><button data-seek="52">Lift</button>
-          <button data-seek="90">Handoff</button><button data-seek="113">Exit</button>
         </div>
       </section>
       <div id="weatherPanel" hidden>
@@ -106,6 +130,16 @@
       </div>
       <small>San Pedro Bay sunlight · <span id="solarDate"></span></small>
     </div>
+    <section id="scanPanel" hidden>
+      <small>Cesium · Google Photorealistic 3D Tiles</small>
+      <select id="scanView" aria-label="Port imagery location">
+        <option>San Pedro Bay</option><option>Pier T · West Basin</option>
+        <option>Pier 400 · Los Angeles</option><option>Pier 300 · Los Angeles</option>
+        <option>Pier G · Long Beach</option><option>Pier E · Long Beach</option>
+        <option>Long Beach International Gateway Bridge</option>
+      </select>
+      <button id="returnPort">← Return to simulation</button>
+    </section>
     <section class="intro">
       <div class="eyebrow"><b></b>San Pedro Bay, CA</div>
       <h1>The Waiting<br><em>Sea</em></h1>
@@ -235,20 +269,15 @@
       <div class="credits"><span id="caption">San Pedro Bay · California</span><span>Powered by CesiumJS</span></div>
     </footer>
   </main>
-  <dialog id="sources">
-    <form method="dialog"><button aria-label="Close"><i data-lucide="x"></i></button></form>
-    <div class="eyebrow"><b></b>Field notes / 01</div>
-    <h2>Data & sources</h2>
-    <p><a href="./report.html">Read the interactive project report ↗</a></p>
-    <h3>Connect Cesium ion</h3>
-    <p>Use a restricted browser token with read access to World Terrain (1), Google Maps Satellite (3830182), World Bathymetry (2426648) and your optional AIS cloud. Settings apply to this tab and reload the app. Do not enter a write token.</p>
-    <form id="ionSetup" autocomplete="off">
-      <label>Public read token<input type="password" name="token" required autocomplete="off"></label>
-      <label>AIS cloud ID<input type="number" min="1" step="1" name="cloud" placeholder="Optional"></label>
-      <button type="submit">Connect</button><button id="clearIon" type="button">Clear</button>
-    </form>
+  <dialog id="sources" aria-labelledby="sourcesTitle">
+    <div class="sourceHeading">
+      <form method="dialog"><button aria-label="Close" title="Close" autofocus><i data-lucide="x"></i></button></form>
+      <div class="eyebrow"><b></b>Field notes / 01</div>
+      <h2 id="sourcesTitle">Data & sources</h2>
+    </div>
+    <p><a class="reportLink" href="./report.html">Read the interactive project report ↗</a></p>
     <p>Container ships in the combined Los Angeles and Long Beach port complex. Waiting includes ships at anchor and in holding areas. Counts are daily snapshots, not continuous tracking.</p>
-    <table>
+    <table aria-label="Daily container ship counts">
       <thead><tr><th>October 2021</th><th>Waiting</th><th>At berth</th><th>Source ↗</th></tr></thead>
       <tbody></tbody>
     </table>
@@ -256,10 +285,12 @@
     <h3>Reading the scene</h3>
     <p>Explore 3D calculates solar direction at 33.675° N, 118.21° W. Current weather uses Open-Meteo model conditions, refreshed every 15 minutes, and locks the sun to the report time. Historical uses hourly reanalysis for the Harbor date and sun slider. Precipitation is in mm per reported interval (current: 15 minutes; historical: one hour). Historical visibility is estimated from rain. Wind and cloud cover drive the rendered sky.</p>
     <p>Sound: <a href="https://freesound.org/s/157881/">Venice Beach ocean waves by stomachache</a>, CC0, via <a href="https://github.com/fspecii/focus-ambient-sounds">Focus Ambient Sounds</a>. Recorded nearby, not at the port. Transcoded with fades.</p>
-    <p>Explore uses seven cargo ships’ first AIS reports from 00:00–00:05 UTC on January 1, 2024. Each uses the same Blender hull scaled to its reported length and beam. Paint, cargo and terminal geometry are design choices. Weather and lighting are separate from ship dates. Port report dots summarize counts, not ship positions. Shoreline: NOAA electronic navigational chart land areas at 1:12,000 in the harbor and <a href="https://www.soest.hawaii.edu/pwessel/gshhg/">GSHHG</a> regionally. Icons mark AIS antenna fixes, not exact hull outlines. The chart and optional Google Maps Satellite imagery are independent of the AIS date. Cesium World Terrain supplies only the inland 3D backdrop. Not for navigation.</p>
+    <p>Explore uses seven cargo ships’ first AIS reports from 00:00–00:05 UTC on January 1, 2024. Each uses the same Blender hull scaled to its reported length and beam. Map icons mark the original AIS antenna fixes. Three 3D hulls are shifted sideways by 6–12 m to clear the quay. Weather and lighting are separate from ship dates. Port report dots summarize counts, not ship positions.</p>
+    <p>Pier T, Long Beach: the shoreline and bridge crossings use NOAA electronic navigational charts at 1:12,000. Yard layout, equipment and cargo are modeled. Regional coastline: <a href="https://www.soest.hawaii.edu/pwessel/gshhg/">GSHHG</a>. The chart and optional Google Maps Satellite imagery are independent of the AIS date. Cesium World Terrain supplies only the inland 3D backdrop. Not for navigation.</p>
     <h3>October 2021 · Hourly AIS</h3>
     <p><a href="https://github.com/adwaithpajith/Port-Congestion-Forecasting/tree/b6a368ba0478001a46f583371e486b408979ba9b">Adwaith Pajith’s Marine Cadastre analysis</a>: 96 Pacific hours. Vessels are distinct cargo and tanker identifiers in the outlined study area during each hour. This is not an official anchorage or a count of waiting container ships. Fixes cover the wider study box, not just the outlined area. These are hourly aggregates, not individual tracks.</p>
     <h3>September 2021 · Ship visits</h3>
+    <p>The bay simulation uses 55 visits spanning noon PDT on September 15. Waiting locations are visit medians, adjusted for hull spacing. Two lengths are estimated. Eight ships follow scheduled routes through the gates and eight work alongside other quays. Their movements are simulated, not live AIS.</p>
     <p><a href="https://github.com/cjmuldoon/plotlay-la-ship-queue/tree/332a7de9dae0e7e187b8900ffdc7a84e46204d21">Plotlay</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>): 151 cargo and tanker visits grouped by first slowdown date, Sep 1–15 Pacific time. The timeline accumulates arrivals, not ships waiting simultaneously. 120 have median stopping coordinates. Select a point for the estimated interval from slowing below 3 knots to entry. Gate widths are approximate. The line is a representative approach, not any one ship’s path.</p>
     <p>AIS: U.S. Coast Guard Navigation Center, Bureau of Ocean Energy Management and NOAA Office for Coastal Management (MarineCadastre.gov). Breakwaters: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors, ODbL</a>.</p>
     <h3>January 1, 2024 · AIS tracks</h3>

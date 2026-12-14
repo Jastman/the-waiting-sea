@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>The Waiting Sea · San Pedro Bay field report</title>
+  <link rel="icon" href="./soundings.svg">
   <style>
     *{box-sizing:border-box}body{background:#0c1e28;color:#f6f0e6;margin:0;font:17px/1.65 system-ui}
     header{background:linear-gradient(90deg,#07171fe6,transparent),linear-gradient(transparent 60%,#0c1e28),url(./harbor.webp) center/cover;padding:8vh 7vw;min-height:66vh}
@@ -25,11 +26,11 @@
   </header>
   <main>
     <section id="trailer">
-      <small>Soundings / 40-second trailer</small>
+      <small>Soundings / 40 seconds · 30 fps · Stereo</small>
       <video controls playsinline preload="none" poster="./harbor.webp" style="width:100%;aspect-ratio:16/9;background:black;margin-top:16px" aria-label="The Waiting Sea trailer">
-        <source src="./The-Waiting-Sea.mp4" type="video/mp4">
+        <source src="./The-Waiting-Sea.mp4?cut=30fps" type="video/mp4">
       </video>
-      <a href="./The-Waiting-Sea.mp4" download>Download the trailer (MP4)</a>
+      <a href="./The-Waiting-Sea.mp4?cut=30fps" download>Download the trailer (MP4)</a>
     </section>
     <section>
       <small>18–21 October 2021 · Los Angeles and Long Beach</small>
@@ -51,8 +52,10 @@
     </section>
     <section>
       <small>Port operations / Simulation</small>
-      <h2>Follow a container ashore</h2>
-      <p>Choose Port operations, then jump to Lift. Three cranes move containers from a Blender-built carrier to waiting trucks. Change cameras without changing the simulation clock. WebGPU calculates a wind-driven sea; the port, equipment and crew movements are simulated, not a live feed.</p>
+      <h2>Follow a container ashore at Pier T</h2>
+      <p>In Port operations, choose Pier T · West Basin to see how the quay connects to Terminal Island in Long Beach. The 3D shoreline and bridge crossings use NOAA chart polygons. The yard layout and operating schedule are modeled, not a live feed.</p>
+      <p>Jump to Lift and follow three cranes moving cargo onto waiting trucks. Changing cameras leaves the port clock running.</p>
+      <p>Run the full bay simulation to ride a ship through the gates or fly to a charted berth. The offshore queue uses 55 visits spanning noon on September 15, 2021. Waiting positions summarize visits; they are not simultaneous fixes. Ship movements and cargo cycles follow a simulated schedule.</p>
     </section>
     <section>
       <small>Voyage lab / Depth and uncertainty</small>
@@ -61,7 +64,7 @@
       <p>Water levels use harmonics from <a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=9410660">NOAA Los Angeles station 9410660</a>. They are not observed tides. The point calculation excludes vessel motion, squat and safety margins. Not for navigation.</p>
       <a class="start" href="./">Launch The Waiting Sea ↗</a>
     </section>
-    <footer>Open Data &amp; sources in the experience for dataset credits, limitations and optional Cesium ion settings. The offline chart and Blender backdrop work without a token.</footer>
+    <footer>Open Data &amp; sources for dataset credits and limitations. The offline chart and Blender backdrop work independently of Cesium ion.</footer>
   </main>
 </body>
 </html>

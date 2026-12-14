@@ -45,19 +45,25 @@ jobs:
           path: dist
       - uses: actions/deploy-pages@v4
         id: publish
-      - name: Confirm published browser configuration and World Terrain access
+      - name: Install the browser driver for the prebuilt site
+        if: github.ref == 'refs/heads/gh-pages'
+        run: npm install --no-save --ignore-scripts playwright-core@1.66.0
+      - name: Confirm the public simulator renders Cesium World Terrain
+        timeout-minutes: 4
         env:
           SITE: ${{ steps.publish.outputs.page_url }}
         run: |
           node --input-type=module <<'JS'
-          const site = new URL(process.env.SITE)
-          const response = await fetch(new URL('ion-config.json',site),{cache:'no-store'})
-          if (!response.ok) throw new Error(`Pages configuration: HTTP ${response.status}`)
-          const {accessToken} = await response.json()
-          if (!accessToken) throw new Error('Published configuration has no ion browser token')
-          const terrain = await fetch('https://api.cesium.com/v1/assets/1/endpoint',{
-            headers:{Authorization:`Bearer ${accessToken}`,Referer:site.href,Origin:site.origin},
-          })
-          if (!terrain.ok) throw new Error(`World Terrain: HTTP ${terrain.status}`)
-          if ((await terrain.json()).type!=='TERRAIN') throw new Error('Missing World Terrain endpoint')
+          import {chromium} from 'playwright-core'
+          const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+          try {
+            const page = await browser.newPage({viewport:{width:800,height:600},deviceScaleFactor:.5,reducedMotion:'reduce'})
+            page.setDefaultTimeout(90000)
+            await page.goto(process.env.SITE,{waitUntil:'domcontentloaded'})
+            await page.click('#explore')
+            await page.waitForSelector('#terrainCredits:not([hidden])',{state:'attached'})
+            await page.waitForSelector('#port.ready')
+          } finally {
+            await browser.close()
+          }
           JS

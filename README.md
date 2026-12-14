@@ -30,7 +30,8 @@ from a branch allowed by the `github-pages` environment. `main` builds from
 source. To deploy the prebuilt `gh-pages` branch, include the same workflow
 and copy `configure-pages.js` to `.github/configure-pages.js` on that branch.
 The workflow requires the restricted browser token, configures the artifact
-and checks the published World Terrain endpoint. Local builds need no token.
+and opens the public app in Chrome to check that World Terrain samples
+replaced the modeled backdrop. Local builds need no token.
 
 For development use Node 22.12+ and `npm ci && npm run dev`. To check the
 production build run `npm run build`, `npx playwright install chromium`, then
